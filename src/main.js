@@ -71,7 +71,10 @@ function login(){
   if(error)msg('E-mail ou senha não conferem. Se ainda não tem senha, use “Receber link por e-mail”.')};
  $('#mag').onclick=async()=>{const email=$('#em').value.trim();if(!email)return msg('Digite o e-mail primeiro.');
   const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
-  msg(error?'Não consegui enviar: '+error.message:'Link enviado. Abra o e-mail neste mesmo navegador.')};
+  msg(!error?'Link enviado. Abra o e-mail neste mesmo navegador.'
+   :/signups? not allowed/i.test(error.message)?'Este e-mail não tem acesso cadastrado. Confira se foi digitado corretamente.'
+   :/rate limit|security purposes/i.test(error.message)?'Muitos pedidos seguidos. Aguarde alguns minutos e tente de novo.'
+   :'Não consegui enviar: '+error.message)};
 }
 
 /* ---------- empresas ---------- */
