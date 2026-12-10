@@ -4,6 +4,7 @@ import { F, FN, LID, T, W, ORDER, IND, MODOS, esc, lvI, today, fmtD, fmtT, low, 
 import { CATALOGO, NIVEIS, PESOS, STATUS, matchCargo, faixaMatch, perfilSugerido, gerarPDI } from './match.js';
 import { montaPDF, limpaNome } from './pdf.js';
 import { montaPDFdoPDI } from './pdfPdi.js';
+import { montaLaudo } from './pdfLaudo.js';
 
 const sb=createClient(SUPABASE_URL,SUPABASE_KEY,{db:{schema:'mapa'}});
 const app=document.getElementById('app'), nav=document.getElementById('nav');
@@ -271,12 +272,13 @@ async function relatorio(rid){
   <div><h2>Áreas de talento</h2>${d.tal.map(([n,v])=>rowBar(n,v,100,'var(--ink)',v+'%')).join('')}<ul class="l small" style="margin-top:12px">${d.tal.slice(0,3).map(([n,v,ds])=>`<li><b>${n}, ${v}%.</b> ${ds}</li>`).join('')}</ul></div>
  </div></section>
  <section class="band sec noprint"><div class="wrap"><h2>PDF e ações</h2>${modos}
-  <div class="acts" style="margin-top:14px"><button class="pri" id="bPdf">Gerar PDF ${MODOS[modo][0].toLowerCase()}</button><button id="bCopy">Copiar resumo</button><button class="danger" id="bDel">Excluir relatório</button></div>
+  <div class="acts" style="margin-top:14px"><button class="pri" id="bLaudo">Gerar laudo completo</button><button id="bPdf">PDF resumido ${MODOS[modo][0].toLowerCase()}</button><button id="bCopy">Copiar resumo</button><button class="danger" id="bDel">Excluir relatório</button></div>
  </div></section>
  <section class="band sec"><div class="wrap"><p class="note">Instrumento de apoio baseado nos quatro fatores do modelo DISC. Serve para orientar conversa, desenvolvimento e escolha de função, nunca como critério único de decisão e nunca como diagnóstico de qualquer natureza.</p></div></section>`);
 
  $$('[data-modo]').forEach(b=>b.onclick=()=>{ui.modo=b.dataset.modo;relatorio(rid)});
  $('#cSel').onchange=ev=>{ui.cargoSel={...(ui.cargoSel||{}),[rid]:ev.target.value||null};relatorio(rid)};
+ $('#bLaudo').onclick=()=>{try{montaLaudo(r,d,e.nome,cargos,cargos.find(c=>c.id===row.cargo_id)||cAlvo||null).save('Laudo comportamental '+limpaNome(r.name)+'.pdf')}catch(x){erro(x)}};
  $('#bPdf').onclick=()=>{try{montaPDF(r,d,modo,e.nome).save('Mapa comportamental '+limpaNome(r.name)+' '+MODOS[modo][0]+'.pdf')}catch(x){erro(x)}};
  $('#bCopy').onclick=()=>navigator.clipboard.writeText(`${r.name}: ${FN[f1]} com traço ${FN[f2]} (${d.code})\n`+F.map(f=>`${FN[f]} ${p[f].toFixed(1)}%`).join(', ')+(m?`\nMatch com ${cAlvo.nome}: ${m.total}%`:'')+`\nPontos fortes: ${t1.f.join('; ')}\nAtenção: ${t1.a.join('; ')}`).then(()=>toast('Resumo copiado.'));
  $('#bDel').onclick=async()=>{if(!confirm(`Excluir o relatório de ${r.name}? O PDI ligado a ele também será apagado. Não tem volta.`))return;
