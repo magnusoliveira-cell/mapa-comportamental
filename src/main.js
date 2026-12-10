@@ -1,0 +1,369 @@
+import { createClient } from '@supabase/supabase-js';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { F, FN, LID, T, W, ORDER, IND, MODOS, esc, lvI, today, fmtD, fmtT, low, derive, decisao, percentuais, decodifica } from './engine.js';
+import { CATALOGO, NIVEIS, PESOS, STATUS, matchCargo, faixaMatch, perfilSugerido, gerarPDI } from './match.js';
+import { montaPDF, limpaNome } from './pdf.js';
+import { montaPDFdoPDI } from './pdfPdi.js';
+
+const sb=createClient(SUPABASE_URL,SUPABASE_KEY,{db:{schema:'mapa'}});
+const app=document.getElementById('app'), nav=document.getElementById('nav');
+const $=s=>app.querySelector(s), $$=s=>[...app.querySelectorAll(s)];
+let sessao=null, admin=false;
+const ui={modo:'pro'};
+
+function toast(t){const d=document.createElement('div');d.className='toast';d.role='status';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2600)}
+const erro=(e)=>{console.error(e);toast('Não deu certo: '+(e?.message||e))};
+const tela=html=>{app.innerHTML=html;window.scrollTo(0,0)};
+const linkTeste=tok=>location.origin+location.pathname+'#/t/'+tok;
+const fromDB=r=>({id:r.id,name:r.nome,role:r.cargo_texto,date:r.data,secs:r.secs,nat:r.nat||[],adp:r.adp||[],pct:r.pct||null,cargo_id:r.cargo_id,empresa_id:r.empresa_id});
+
+/* ---------- peças de gráfico ---------- */
+const rowBar=(lb,v,max,col,rb,mark)=>`<div class="row"><div class="lb">${esc(lb)}</div><div class="trk"><i style="width:${Math.min(100,v/max*100)}%;background:${col}"></i>${mark!=null?`<em style="left:${Math.min(100,mark/max*100)}%" title="Exigido"></em>`:''}</div><div class="lv">${rb}</div></div>`;
+function rowDumb(lb,a,b,f,max){const x=v=>v/max*100,l=Math.min(x(a),x(b)),w=Math.abs(x(a)-x(b)),d=b-a;
+ return `<div class="row"><div class="lb">${esc(lb)}</div><div class="db"><u style="left:${l}%;width:${w}%;background:var(--${f})"></u><s style="left:${x(a)}%;background:var(--${f})"></s><s class="ex" style="left:${x(b)}%;border-color:var(--${f})"></s></div><div class="lv">${Math.abs(d)<.05?'igual':(d>0?'+':'')+d.toFixed(1)+' p.p.'}</div></div>`}
+const rowDiv=(lb,a,b,f,lim)=>`<div class="row"><div class="lb">${esc(lb)}</div><div class="dv"><i class="neg" style="right:50%;width:${b/lim*50}%;background:var(--${f})"></i><i style="left:50%;width:${a/lim*50}%;background:var(--${f})"></i></div><div class="lv">${Math.round(b)}% / ${Math.round(a)}%</div></div>`;
+const rowBul=(lb,v)=>`<div class="row"><div class="lb">${esc(lb)}</div><div class="bl"><u></u><i style="width:${v}%"></i></div><div class="lv"><span class="num">${v}</span> ${esc(lvI(v).toLowerCase())}</div></div>`;
+const mini=p=>`<span class="mini" aria-hidden="true">${[...F].sort((x,y)=>p[y]-p[x]).map(f=>`<i style="flex-grow:${p[f]};background:var(--${f})"></i>`).join('')}</span>`;
+const tagMatch=v=>`<span class="tag ${v>=65?'ok':v<50?'bad':''}">${v}% · ${faixaMatch(v).toLowerCase()}</span>`;
+
+/* ---------- dados ---------- */
+const db={
+ empresas:()=>sb.from('empresas').select('*').order('nome'),
+ empresa:id=>sb.from('empresas').select('*').eq('id',id).single(),
+ cargos:eid=>sb.from('cargos').select('*').eq('empresa_id',eid).order('nome'),
+ respostas:eid=>sb.from('respostas').select('*').eq('empresa_id',eid).order('criado_em',{ascending:false}),
+ convites:eid=>sb.from('convites').select('*').eq('empresa_id',eid).order('criado_em',{ascending:false}),
+};
+const ok=async q=>{const {data,error}=await q;if(error)throw error;return data};
+
+/* ---------- roteador ---------- */
+async function rota(){
+ const h=location.hash.slice(1)||'/';
+ const p=h.split('/').filter(Boolean);
+ if(p[0]==='t')return teste(p[1]);
+ if(!sessao){nav.innerHTML='';return login()}
+ if(!admin){nav.innerHTML=`<button id="sair">Sair</button>`;nav.querySelector('#sair').onclick=sair;
+  return tela(`<section class="band"><div class="wrap"><h1>Sem acesso</h1><p class="mut" style="margin-top:12px">Esta conta (${esc(sessao.user.email)}) entrou, mas não está na lista de administradores do Mapa comportamental.</p></div></section>`)}
+ nav.innerHTML=`<a class="btn" href="#/">Empresas</a><button id="sair">Sair</button>`;nav.querySelector('#sair').onclick=sair;
+ try{
+  if(!p.length)return await empresas();
+  if(p[0]==='e'&&p[2]==='cargo')return await cargoEditor(p[1],p[3]);
+  if(p[0]==='e')return await empresa(p[1],p[2]||'pessoas');
+  if(p[0]==='r')return await relatorio(p[1]);
+  if(p[0]==='pdi')return await pdi(p[1]);
+  location.hash='#/';
+ }catch(e){erro(e);tela(`<section class="band"><div class="wrap"><h1>Algo falhou</h1><p class="mut">${esc(e.message||e)}</p><a class="btn" href="#/">Voltar</a></div></section>`)}
+}
+window.addEventListener('hashchange',rota);
+async function sair(){await sb.auth.signOut();sessao=null;admin=false;location.hash='#/';rota()}
+
+/* ---------- login ---------- */
+function login(){
+ tela(`<section class="band"><div class="wrap" style="max-width:520px"><h1>Entrar</h1>
+  <p class="mut" style="margin:10px 0 18px">Área do consultor. Quem responde o teste não precisa entrar: usa o link recebido.</p>
+  <form class="form" id="fm"><label class="f">E-mail<input id="em" type="email" autocomplete="email" required></label>
+  <label class="f">Senha<input id="pw" type="password" autocomplete="current-password"></label>
+  <div class="acts"><button class="pri" type="submit">Entrar</button><button type="button" id="mag">Receber link por e-mail</button></div>
+  <p id="msg" class="small mut" role="status"></p></form></div></section>`);
+ const msg=t=>$('#msg').textContent=t;
+ $('#fm').onsubmit=async e=>{e.preventDefault();msg('Entrando.');
+  const {error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});
+  if(error)msg('E-mail ou senha não conferem. Se ainda não tem senha, use “Receber link por e-mail”.')};
+ $('#mag').onclick=async()=>{const email=$('#em').value.trim();if(!email)return msg('Digite o e-mail primeiro.');
+  const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
+  msg(error?'Não consegui enviar: '+error.message:'Link enviado. Abra o e-mail neste mesmo navegador.')};
+}
+
+/* ---------- empresas ---------- */
+async function empresas(){
+ const [es,rs]=await Promise.all([ok(db.empresas()),ok(sb.from('respostas').select('empresa_id'))]);
+ const n={};rs.forEach(r=>n[r.empresa_id]=(n[r.empresa_id]||0)+1);
+ tela(`<section class="band"><div class="wrap"><h1>Empresas</h1>
+  <p class="mut" style="margin:10px 0 20px">${es.length} ${es.length===1?'empresa cadastrada':'empresas cadastradas'}.</p>
+  <div class="lista" style="max-width:860px">${es.map(e=>`<div class="card"><div><b>${esc(e.nome)}</b><div class="small mut">${n[e.id]||0} ${(n[e.id]||0)===1?'avaliação':'avaliações'}${e.observacao?' · '+esc(e.observacao):''}</div></div><a class="btn" href="#/e/${e.id}">Abrir</a></div>`).join('')||'<p class="mut">Nenhuma empresa ainda.</p>'}</div>
+  <h2 style="margin-top:32px">Nova empresa</h2>
+  <form class="form" id="fm"><label class="f">Nome<input id="nm" required></label><label class="f">Observação <span class="mut small">(opcional)</span><input id="ob"></label><div><button class="pri">Cadastrar</button></div></form>
+ </div></section>`);
+ $('#fm').onsubmit=async e=>{e.preventDefault();try{const d=await ok(sb.from('empresas').insert({nome:$('#nm').value.trim(),observacao:$('#ob').value.trim()}).select().single());location.hash='#/e/'+d.id+'/cargos'}catch(x){erro(x)}};
+}
+
+async function empresa(id,aba){
+ const [e,cargos,resps,convs]=await Promise.all([ok(db.empresa(id)),ok(db.cargos(id)),ok(db.respostas(id)),ok(db.convites(id))]);
+ const C=Object.fromEntries(cargos.map(c=>[c.id,c]));
+ const abas=[['pessoas','Pessoas ('+resps.length+')'],['cargos','Cargos ('+cargos.length+')'],['links','Links do teste'],['time','Painel do time'],['config','Empresa']];
+ const topo=`<section class="band" style="padding-bottom:0"><div class="wrap"><p class="small mut" style="margin:0 0 6px"><a href="#/">Empresas</a></p><h1>${esc(e.nome)}</h1>
+  <nav class="tabs">${abas.map(([k,t])=>`<a href="#/e/${id}/${k}"${k===aba?' aria-current="page"':''}>${t}</a>`).join('')}</nav></div></section>`;
+ let corpo='';
+ if(aba==='pessoas'){
+  const rows=resps.map(r=>{const R=fromDB(r),d=derive(R,cargos),c=C[r.cargo_id],m=c?matchCargo(d,c):null;
+   return `<tr><td><b>${esc(r.nome)}</b><div class="small mut">${esc(r.cargo_texto||'')}</div></td><td>${c?esc(c.nome):'<span class="mut">sem cargo</span>'}</td><td>${mini(d.p)} <span class="small">${FN[d.ord[0]]}</span></td><td>${m?tagMatch(m.total):'<span class="mut small">—</span>'}</td><td class="n">${fmtD(r.data)}</td><td class="n"><a class="btn" href="#/r/${r.id}">Relatório</a> <a class="btn" href="#/pdi/${r.id}">PDI</a></td></tr>`}).join('');
+  corpo=`<div class="tw">${resps.length?`<table class="t"><thead><tr><th>Pessoa</th><th>Cargo avaliado</th><th>Perfil</th><th>Match</th><th>Data</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="mut">Ninguém respondeu ainda. Crie um link na aba “Links do teste” e envie.</p>'}</div>
+  <h2 style="margin-top:32px">Importar respostas antigas</h2>
+  <p class="small mut" style="max-width:74ch">Cole códigos <code>MC1-</code> do Mapa antigo (um por linha), ou uma lista com percentuais no formato <code>[{"name":"Fulano","role":"Vendas","date":"2026-12-10","pct":{"E":25,"I":30,"P":25,"A":20}}]</code>.</p>
+  <textarea id="imp" rows="3" style="max-width:70ch;font:14px/1.4 ui-monospace,monospace"></textarea>
+  <div class="acts" style="margin-top:10px"><select id="impCargo" style="max-width:22em"><option value="">Sem cargo</option>${cargos.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select><button class="pri" id="bImp">Importar</button></div>`;
+ }
+ if(aba==='cargos'){
+  corpo=`<div class="lista" style="max-width:900px">${cargos.map(c=>{const n=(c.competencias||[]).length;return `<div class="card"><div><b>${esc(c.nome)}</b><div class="small mut">${n} ${n===1?'competência':'competências'} · perfil ideal ${F.map(f=>FN[f].slice(0,3)+' '+Math.round(c[f.toLowerCase()])+'%').join(', ')}</div></div><div class="acts">${mini({E:+c.e,I:+c.i,P:+c.p,A:+c.a})}<a class="btn" href="#/e/${id}/cargo/${c.id}">Editar</a></div></div>`}).join('')||'<p class="mut">Nenhum cargo ainda.</p>'}</div>
+   <div style="margin-top:18px"><a class="btn pri" href="#/e/${id}/cargo/novo">Novo cargo</a></div>`;
+ }
+ if(aba==='links'){
+  corpo=`<p class="mut" style="max-width:74ch">Cada link leva a pessoa direto ao teste desta empresa. Se o link for de um cargo, a resposta já entra marcada para ele e o match sai automático. Quem responde não vê o resultado.</p>
+  <div class="tw"><table class="t"><thead><tr><th>Cargo</th><th>Link</th><th>Respostas</th><th></th></tr></thead><tbody>${convs.map(v=>`<tr><td>${v.cargo_id&&C[v.cargo_id]?esc(C[v.cargo_id].nome):'Geral, sem cargo'}${v.ativo?'':' <span class="tag bad">desativado</span>'}</td><td class="small" style="word-break:break-all">${esc(linkTeste(v.token))}</td><td class="n">${resps.filter(r=>r.convite_id===v.id).length}</td><td class="n"><button data-copy="${esc(v.token)}">Copiar</button> <button data-tog="${v.id}" data-on="${v.ativo}">${v.ativo?'Desativar':'Reativar'}</button></td></tr>`).join('')}</tbody></table></div>
+  ${convs.length?'':'<p class="mut">Nenhum link ainda.</p>'}
+  <h2 style="margin-top:28px">Criar link</h2><div class="acts"><select id="lc" style="max-width:24em"><option value="">Geral, sem cargo</option>${cargos.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select><button class="pri" id="bLink">Criar link</button></div>`;
+ }
+ if(aba==='time')corpo=painelTime(resps.map(fromDB),cargos);
+ if(aba==='config'){
+  corpo=`<form class="form" id="fe"><label class="f">Nome<input id="nm" value="${esc(e.nome)}" required></label><label class="f">Observação<input id="ob" value="${esc(e.observacao)}"></label><div><button class="pri">Salvar</button></div></form>
+  <h2 style="margin-top:34px">Excluir empresa</h2><p class="small mut">Apaga a empresa com todos os cargos, links, relatórios e PDIs. Não tem volta.</p><button class="danger" id="bDelE">Excluir ${esc(e.nome)}</button>`;
+ }
+ tela(topo+`<section class="band"><div class="wrap">${corpo}</div></section>`);
+
+ if(aba==='pessoas'&&$('#bImp'))$('#bImp').onclick=async()=>{
+  const linhas=$('#imp').value.split(/[\r\n]+/).map(s=>s.trim()).filter(Boolean);const novos=[];let ruins=0;
+  for(const t of linhas){
+   if(t.startsWith('MC1-')){const r=decodifica(t);r?novos.push({nome:r.name,cargo_texto:r.role,data:r.date,secs:r.secs,nat:r.nat,adp:r.adp}):ruins++}
+   else if(t.startsWith('[')||t.startsWith('{')){try{for(const x of [].concat(JSON.parse(t)))x&&x.name&&x.pct?novos.push({nome:String(x.name),cargo_texto:String(x.role||''),data:x.date||today(),pct:x.pct}):ruins++}catch(e){ruins++}}
+   else ruins++}
+  if(!novos.length)return toast('Nada reconhecido para importar.');
+  const cid=$('#impCargo').value||null;
+  try{await ok(sb.from('respostas').insert(novos.map(n=>({...n,empresa_id:id,cargo_id:cid}))));toast(novos.length+' importada(s)'+(ruins?', '+ruins+' linha(s) ignorada(s)':''));rota()}catch(x){erro(x)}};
+ if(aba==='links'){
+  $$('[data-copy]').forEach(b=>b.onclick=()=>navigator.clipboard.writeText(linkTeste(b.dataset.copy)).then(()=>toast('Link copiado.')));
+  $$('[data-tog]').forEach(b=>b.onclick=async()=>{try{await ok(sb.from('convites').update({ativo:b.dataset.on!=='true'}).eq('id',b.dataset.tog));rota()}catch(x){erro(x)}});
+  $('#bLink').onclick=async()=>{try{const v=await ok(sb.from('convites').insert({empresa_id:id,cargo_id:$('#lc').value||null}).select().single());await navigator.clipboard.writeText(linkTeste(v.token)).catch(()=>{});toast('Link criado e copiado.');rota()}catch(x){erro(x)}};
+ }
+ if(aba==='config'){
+  $('#fe').onsubmit=async ev=>{ev.preventDefault();try{await ok(sb.from('empresas').update({nome:$('#nm').value.trim(),observacao:$('#ob').value.trim()}).eq('id',id));toast('Salvo.');rota()}catch(x){erro(x)}};
+  $('#bDelE').onclick=async()=>{if(prompt(`Para excluir, digite o nome da empresa: ${e.nome}`)!==e.nome)return toast('Nome não confere, nada foi excluído.');
+   try{await ok(sb.from('empresas').delete().eq('id',id));toast('Empresa excluída.');location.hash='#/'}catch(x){erro(x)}};
+ }
+}
+
+/* ---------- editor de cargo ---------- */
+async function cargoEditor(eid,cid){
+ const [e,resps]=await Promise.all([ok(db.empresa(eid)),ok(db.respostas(eid))]);
+ const c=cid==='novo'?{nome:'',descricao:'',e:25,i:25,p:25,a:25,competencias:[]}:await ok(sb.from('cargos').select('*').eq('id',cid).single());
+ const sel=Object.fromEntries((c.competencias||[]).map(x=>[x.tipo+':'+x.nome,x]));
+ const grupos=[...new Set(CATALOGO.map(x=>x.grupo))];
+ tela(`<section class="band"><div class="wrap" style="max-width:980px"><p class="small mut" style="margin:0 0 6px"><a href="#/e/${eid}/cargos">${esc(e.nome)} · Cargos</a></p>
+  <h1>${cid==='novo'?'Novo cargo':esc(c.nome)}</h1>
+  <form id="fc" style="display:grid;gap:26px;margin-top:22px">
+   <div class="form" style="max-width:none;grid-template-columns:1fr 1fr"><label class="f">Nome do cargo<input id="nm" value="${esc(c.nome)}" required></label><label class="f">Descrição (opcional)<input id="ds" value="${esc(c.descricao)}"></label></div>
+   <div><h2>Competências e habilidades exigidas</h2>
+    <p class="small mut" style="max-width:76ch">Marque o que o cargo exige, o nível e a importância. Essencial pesa o dobro no match. O match final combina 60% do atendimento às competências e 40% da proximidade com o perfil comportamental ideal.</p>
+    ${grupos.map(g=>`<h3 style="margin:18px 0 6px">${g}</h3><div class="tw"><table class="t"><thead><tr><th style="width:2.5em"></th><th>Item</th><th style="width:13em">Nível exigido</th><th style="width:12em">Importância</th></tr></thead><tbody>
+     ${CATALOGO.filter(x=>x.grupo===g).map(x=>{const k=x.tipo+':'+x.nome,s=sel[k];return `<tr data-k="${esc(k)}"><td><input type="checkbox" aria-label="${esc(x.nome)}" ${s?'checked':''}></td><td><b>${esc(x.nome)}</b>${x.ds?`<div class="small mut">${esc(x.ds)}</div>`:''}</td>
+      <td><select class="nv">${Object.entries(NIVEIS).map(([n,[t]])=>`<option value="${n}" ${(s?.nivel||2)==n?'selected':''}>${t}</option>`).join('')}</select></td>
+      <td><select class="ps">${Object.entries(PESOS).map(([n,t])=>`<option value="${n}" ${(s?.peso||1)==n?'selected':''}>${t}</option>`).join('')}</select></td></tr>`}).join('')}</tbody></table></div>`).join('')}
+   </div>
+   <div><h2>Perfil comportamental ideal</h2>
+    <p class="small mut" style="max-width:76ch">Distribuição esperada entre os quatro fatores. A soma é ajustada para 100% ao salvar.</p>
+    <div class="disc4">${F.map(f=>`<label><span><b class="legend" style="display:inline"><b class="sq" style="background:var(--${f})"></b></b>${FN[f]}</span><input type="number" min="0" max="100" step="1" id="d${f}" value="${Math.round(c[f.toLowerCase()])}"></label>`).join('')}</div>
+    <p class="small" id="soma" style="margin-top:8px"></p>
+    <div class="acts" style="margin-top:6px"><button type="button" id="sug">Sugerir pelas competências marcadas</button></div>
+    ${resps.length?`<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">Calcular pela média de pessoas que vão bem no cargo</summary>
+     <div class="lista" style="margin-top:10px">${resps.map(r=>`<label class="card" style="justify-content:flex-start;gap:10px"><input type="checkbox" class="rp" value="${r.id}"> ${esc(r.nome)} <span class="small mut">${esc(r.cargo_texto||'')}</span></label>`).join('')}</div>
+     <button type="button" id="med" style="margin-top:10px">Usar a média das marcadas</button></details>`:''}
+   </div>
+   <div class="acts"><button class="pri" type="submit">Salvar cargo</button><a class="btn" href="#/e/${eid}/cargos">Cancelar</a>${cid!=='novo'?'<button type="button" class="danger" id="del">Excluir cargo</button>':''}</div>
+  </form></div></section>`);
+ const lerReqs=()=>$$('tr[data-k]').filter(tr=>tr.querySelector('input').checked).map(tr=>{const [tipo,...n]=tr.dataset.k.split(':');return{tipo,nome:n.join(':'),nivel:+tr.querySelector('.nv').value,peso:+tr.querySelector('.ps').value}});
+ const pôr=p=>{F.forEach(f=>$('#d'+f).value=Math.round(p[f]));soma()};
+ const soma=()=>{const s=F.reduce((a,f)=>a+(+$('#d'+f).value||0),0);$('#soma').textContent='Soma atual: '+s+'%'+(s===100?'':' (será ajustada para 100%)')};
+ F.forEach(f=>$('#d'+f).oninput=soma);soma();
+ $('#sug').onclick=()=>{const p=perfilSugerido(lerReqs());p?pôr(p):toast('Marque ao menos uma competência.')};
+ if($('#med'))$('#med').onclick=()=>{const ids=$$('.rp:checked').map(x=>x.value);if(!ids.length)return toast('Marque ao menos uma pessoa.');
+  const ps=resps.filter(r=>ids.includes(r.id)).map(r=>percentuais(fromDB(r)));const m={};F.forEach(f=>m[f]=ps.reduce((s,p)=>s+p[f],0)/ps.length);pôr(m)};
+ $('#fc').onsubmit=async ev=>{ev.preventDefault();
+  const v={};F.forEach(f=>v[f]=Math.max(0,+$('#d'+f).value||0));const s=F.reduce((a,f)=>a+v[f],0)||1;
+  const row={empresa_id:eid,nome:$('#nm').value.trim(),descricao:$('#ds').value.trim(),competencias:lerReqs()};F.forEach(f=>row[f.toLowerCase()]=Math.round(v[f]/s*1000)/10);
+  try{cid==='novo'?await ok(sb.from('cargos').insert(row)):await ok(sb.from('cargos').update(row).eq('id',cid));toast('Cargo salvo.');location.hash='#/e/'+eid+'/cargos'}catch(x){erro(x)}};
+ if($('#del'))$('#del').onclick=async()=>{if(!confirm('Excluir o cargo '+c.nome+'? As avaliações ficam, só perdem a ligação com o cargo.'))return;
+  try{await ok(sb.from('cargos').delete().eq('id',cid));toast('Cargo excluído.');location.hash='#/e/'+eid+'/cargos'}catch(x){erro(x)}};
+}
+
+/* ---------- painel do time ---------- */
+function painelTime(rs,cargos){
+ if(!rs.length)return '<p class="mut">O painel aparece quando houver respostas.</p>';
+ const ds=rs.map(r=>[r,derive(r,cargos)]);
+ const med={};F.forEach(f=>med[f]=ds.reduce((s,[,d])=>s+d.p[f],0)/ds.length);
+ const por={E:0,I:0,P:0,A:0};ds.forEach(([,d])=>por[d.ord[0]]++);
+ const maxM=Math.max(...F.map(f=>med[f]))*1.05,gr=decisao(med),falta=F.filter(f=>!por[f]).map(f=>FN[f]);
+ const C=Object.fromEntries(cargos.map(c=>[c.id,c]));
+ const comCargo=ds.filter(([r])=>C[r.cargo_id]).map(([r,d])=>[r,matchCargo(d,C[r.cargo_id])]);
+ return `<div class="grid2">
+  <div><h2>Média do time por fator</h2>${F.slice().sort((a,b)=>med[b]-med[a]).map(f=>rowBar(FN[f],med[f],maxM,`var(--${f})`,med[f].toFixed(1)+'%')).join('')}
+   <p class="small mut" style="margin-top:10px">Um time todo do mesmo fator decide rápido e enxerga pouco; um time espalhado discute mais e erra menos.</p></div>
+  <div><h2>Perfil predominante</h2>${F.slice().sort((a,b)=>por[b]-por[a]).map(f=>rowBar(FN[f],por[f],Math.max(1,...F.map(x=>por[x])),`var(--${f})`,por[f]+(por[f]===1?' pessoa':' pessoas'))).join('')}
+   <p class="small mut" style="margin-top:10px">${falta.length?'Nenhum predominante em: '+falta.join(', ')+'. É aí que o grupo tende a ter ponto cego.':'Os quatro perfis aparecem como predominantes.'}</p></div>
+ </div>
+ <h2 style="margin-top:30px">Como o grupo decide</h2><p>Na média, este grupo decide de forma <b>${low(gr.nr)}</b> e em ritmo <b>${low(gr.nv)}</b>.</p>
+ ${comCargo.length?`<h2 style="margin-top:30px">Match com o cargo avaliado</h2>${comCargo.sort((a,b)=>b[1].total-a[1].total).map(([r,m])=>rowBar(r.name+' · '+C[r.cargo_id].nome,m.total,100,'var(--A)',m.total+'%')).join('')}`:''}`;
+}
+
+/* ---------- relatório ---------- */
+async function relatorio(rid){
+ const row=await ok(sb.from('respostas').select('*').eq('id',rid).single());
+ const [e,cargos,pdis]=await Promise.all([ok(db.empresa(row.empresa_id)),ok(db.cargos(row.empresa_id)),ok(sb.from('pdis').select('id').eq('resposta_id',rid))]);
+ const r=fromDB(row),d=derive(r,cargos),p=d.p,[f1,f2]=d.ord,lo=d.ord[3],t1=T[f1],t2=T[f2];
+ const modo=ui.modo,pro=modo!=='pes',pes=modo!=='pro',hib=modo==='hib';
+ const cAlvo=cargos.find(c=>c.id===(ui.cargoSel?.[rid]??row.cargo_id));
+ const m=cAlvo?matchCargo(d,cAlvo):null;
+ const ranking=cargos.map(c=>[c,matchCargo(d,c)]).sort((a,b)=>b[1].total-a[1].total);
+ const maxF=Math.max(...F.map(f=>Math.max(p[f],d.q[f])))*1.05, maxC=Math.max(...d.comp.map(c=>c[1]));
+ const limD=d.pp?Math.max(55,Math.max(...F.map(f=>Math.max(d.pp[f],d.np[f])))*1.2):100;
+ const inds=pes&&!pro?IND.filter(i=>['ener','exig','aprov','moral','posit'].includes(i[0])):IND;
+ const cart=ps=>`<div class="cards">${ps.map(([h,t])=>`<div class="card"><h3>${h}</h3><p class="small mut" style="margin:0">${t}</p></div>`).join('')}</div>`;
+ const modos=`<div class="acts noprint" role="group" aria-label="Versão">${Object.entries(MODOS).map(([k,v])=>`<button data-modo="${k}" aria-pressed="${k===modo}">${v[0]}</button>`).join('')}</div>`;
+ tela(`<section class="band"><div class="wrap hero">
+  <p class="small mut noprint" style="margin:0"><a href="#/e/${e.id}/pessoas">${esc(e.nome)} · Pessoas</a></p>
+  <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;justify-content:space-between">
+   <div><p class="mut small" style="margin-bottom:6px">${esc(r.name)}${r.role?', '+esc(r.role):''}, ${fmtD(r.date)}</p><h1>${FN[f1]} com traço ${FN[f2]}</h1></div>${modos}</div>
+  <p class="mut small" style="margin:0">${MODOS[modo][1]}</p>
+  <div class="stack4" role="img" aria-label="Distribuição dos quatro fatores">${d.ord.map(f=>`<div style="flex-grow:${p[f]};background:var(--${f});color:${f==='I'?'#111214':'#fff'}"><b>${p[f].toFixed(1)}%</b><span>${FN[f]}</span></div>`).join('')}</div>
+  <div class="tags"><span class="tag">Código ${d.code}</span><span class="tag">Decisão: ${d.dec.txt.toLowerCase()}</span>${d.soPct?'<span class="tag">Importado, só percentuais</span>':`<span class="tag">Tempo ${fmtT(r.secs)}</span><span class="tag">${d.val.length?'Validade: verificar':'Teste consistente'}</span>`}${m?tagMatch(m.total):''}</div>
+  ${d.val.length?`<p class="small" style="margin:0"><b>Atenção na leitura:</b> ${d.val.join('; ')}.</p>`:''}
+  <div class="grid2"><div><p>${modo==='pes'?t1.pes:t1.res}</p>${hib?`<p>${t1.pes}</p>`:''}</div>
+   <div><p><b>${FN[f2]} como segundo traço.</b> ${t2.res.split('. ')[0]}.</p><p><b>Fator mais baixo: ${FN[lo]}.</b> ${T[lo].low}</p></div></div>
+ </div></section>
+
+ <section class="band sec"><div class="wrap">
+  <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;justify-content:space-between"><h2 style="margin:0">Match com o cargo</h2>
+   <label class="f noprint" style="font-size:14px">Comparar com<select id="cSel" style="min-width:16em"><option value="">Escolha um cargo</option>${cargos.map(c=>`<option value="${c.id}" ${cAlvo&&c.id===cAlvo.id?'selected':''}>${esc(c.nome)}${c.id===row.cargo_id?' (avaliado)':''}</option>`).join('')}</select></label></div>
+  ${m?`<div class="grid2" style="margin-top:18px"><div>
+    <p class="big">${m.total}%</p><p class="mut" style="margin-top:6px">${faixaMatch(m.total)} para ${esc(cAlvo.nome)}</p>
+    ${rowBar('Perfil comportamental',m.disc,100,'var(--A)',m.disc+'%')}
+    ${m.comp!==null?rowBar('Competências',m.comp,100,'var(--A)',m.comp+'%'):'<p class="small mut">Este cargo ainda não tem competências marcadas, então o match usa só o perfil comportamental.</p>'}
+    ${m.faltaEssencial?`<p class="small" style="margin-top:8px"><b>${m.faltaEssencial} ${m.faltaEssencial===1?'competência essencial abaixo':'competências essenciais abaixo'} do exigido.</b></p>`:''}
+   </div><div>${m.itens.length?`<div class="legend"><span><b class="sq" style="background:var(--A)"></b>Pessoa</span><span><b class="sq" style="background:var(--ink);width:3px"></b>Exigido</span></div>
+    ${m.itens.sort((a,b)=>(b.peso-a.peso)||(b.gap-a.gap)).map(x=>rowBar(x.nome+(x.peso===2?' *':''),x.v,100,x.ok?'var(--ok)':'var(--bad)',x.ok?'atende':'falta '+x.gap,x.alvo)).join('')}
+    <p class="small mut">* essencial. A escala de competência compara a pessoa consigo mesma; trate a lacuna como pergunta para a entrevista.</p>`:''}</div></div>`:'<p class="mut" style="margin-top:12px">Escolha um cargo para ver o match.</p>'}
+  ${ranking.length?`<h3 style="margin-top:24px">Todos os cargos da ${esc(e.nome)}</h3>${ranking.map(([c,x])=>rowBar(c.nome,x.total,100,'var(--A)',x.total+'%')).join('')}`:''}
+  <div class="acts noprint" style="margin-top:18px"><a class="btn pri" href="#/pdi/${rid}">${pdis.length?'Abrir o PDI':'Montar PDI'}</a></div>
+ </div></section>
+
+ ${d.soPct?`<section class="band sec"><div class="wrap"><p class="note">Perfil importado só com os quatro percentuais. Natureza e ambiente, indicadores e forças e excessos aparecem apenas para quem responde o teste aqui.</p></div></section>`:`
+ <section class="band sec"><div class="wrap grid2">
+  <div><h2>Natureza e ambiente</h2><div class="legend"><span><b></b>Natural</span><span><b class="o"></b>Exigido pelo ambiente</span></div>${d.ord.map(f=>rowDumb(FN[f],p[f],d.q[f],f,maxF)).join('')}
+   <p class="small mut" style="margin-top:10px">A distância entre os dois pontos é esforço de adaptação.</p></div>
+  <div><h2>${pro?'Estilo de liderança':'Como você se apresenta'}</h2><div class="legend"><span><b></b>Natural</span><span><b class="o"></b>Exigido</span></div>${d.ord.map(f=>rowDumb(LID[f],p[f],d.q[f],f,maxF)).join('')}</div>
+ </div></section>
+ <section class="band sec"><div class="wrap grid2">
+  <div><h2>${pro?'Indicadores':'Como você está agora'}</h2>${inds.map(([k,n])=>rowBul(n,d.ind[k])).join('')}<p class="small mut" style="margin-top:10px">A faixa mais escura no meio da barra é o intervalo normal.</p></div>
+  <div><h2>Forças e excessos</h2><div class="legend"><span><b class="sq"></b>Pontos fortes</span><span><b class="sq hx"></b>Pontos de melhoria</span></div>${d.ord.map(f=>rowDiv(FN[f],d.pp[f],d.np[f],f,limD)).join('')}</div>
+ </div></section>`}
+
+ <section class="band sec"><div class="wrap grid2">
+  <div><h2>Pontos fortes</h2><ul class="l">${[...t1.f,...t2.f.slice(0,2)].map(x=>`<li>${x}</li>`).join('')}</ul></div>
+  <div><h2>Pontos de atenção</h2><ul class="l">${[...t1.a,t2.a[0]].map(x=>`<li>${x}</li>`).join('')}</ul>${pes?`<h3 style="margin-top:16px">A sombra do ponto forte</h3><p class="small">${t1.sombra}</p>`:''}</div>
+ </div></section>
+ ${pro?`<section class="band sec"><div class="wrap"><h2>No trabalho</h2>${cart([['Gestão que funciona',t1.g],['Comunicação',t1.c],['Estilo de vendas',t1.v],['O que motiva',t1.m+' Também: '+low(t2.m)],['Ambiente e rotina ideais',t1.rot],['Sob pressão',t1.pr]])}
+  <h2 style="margin-top:26px">Guia rápido para o gestor</h2>${cart([['Como dar feedback',t1.fb],['Diante de mudanças',t1.mu],['Medos mais comuns',t1.me],['O que afasta',t1.af+' '+t2.af],['Valoriza nos outros',t1.vo],['Como decide',`<b>${d.dec.txt}.</b> `+t1.dec]])}</div></section>`:''}
+ ${pes?`<section class="band sec"><div class="wrap"><h2>Fora do trabalho</h2>${cart([['Relacionamentos',t1.rel],['Como você decide',`<b>${d.dec.txt}.</b> `+t1.dec],['O que te tira do eixo',t1.me+' '+t1.pr],['Diante de mudanças',t1.mu],['O que te dá energia',t1.m],['Rotina que te serve',t1.rot]])}
+  <h3 style="margin-top:18px">Caminho de equilíbrio</h3><p style="max-width:70ch">${t1.eq}</p><p style="max-width:70ch">${t2.eq}</p></div></section>`:''}
+ <section class="band sec"><div class="wrap grid2">
+  <div><h2>Competências</h2><div class="legend">${F.map(f=>`<span><b class="sq" style="background:var(--${f})"></b>${FN[f]}</span>`).join('')}</div>${d.comp.map(([n,v,f])=>rowBar(n,v,maxC,`var(--${f})`,String(v))).join('')}</div>
+  <div><h2>Áreas de talento</h2>${d.tal.map(([n,v])=>rowBar(n,v,100,'var(--ink)',v+'%')).join('')}<ul class="l small" style="margin-top:12px">${d.tal.slice(0,3).map(([n,v,ds])=>`<li><b>${n}, ${v}%.</b> ${ds}</li>`).join('')}</ul></div>
+ </div></section>
+ <section class="band sec noprint"><div class="wrap"><h2>PDF e ações</h2>${modos}
+  <div class="acts" style="margin-top:14px"><button class="pri" id="bPdf">Gerar PDF ${MODOS[modo][0].toLowerCase()}</button><button id="bCopy">Copiar resumo</button><button class="danger" id="bDel">Excluir relatório</button></div>
+ </div></section>
+ <section class="band sec"><div class="wrap"><p class="note">Instrumento de apoio baseado nos quatro fatores do modelo DISC. Serve para orientar conversa, desenvolvimento e escolha de função, nunca como critério único de decisão e nunca como diagnóstico de qualquer natureza.</p></div></section>`);
+
+ $$('[data-modo]').forEach(b=>b.onclick=()=>{ui.modo=b.dataset.modo;relatorio(rid)});
+ $('#cSel').onchange=ev=>{ui.cargoSel={...(ui.cargoSel||{}),[rid]:ev.target.value||null};relatorio(rid)};
+ $('#bPdf').onclick=()=>{try{montaPDF(r,d,modo,e.nome).save('Mapa comportamental '+limpaNome(r.name)+' '+MODOS[modo][0]+'.pdf')}catch(x){erro(x)}};
+ $('#bCopy').onclick=()=>navigator.clipboard.writeText(`${r.name}: ${FN[f1]} com traço ${FN[f2]} (${d.code})\n`+F.map(f=>`${FN[f]} ${p[f].toFixed(1)}%`).join(', ')+(m?`\nMatch com ${cAlvo.nome}: ${m.total}%`:'')+`\nPontos fortes: ${t1.f.join('; ')}\nAtenção: ${t1.a.join('; ')}`).then(()=>toast('Resumo copiado.'));
+ $('#bDel').onclick=async()=>{if(!confirm(`Excluir o relatório de ${r.name}? O PDI ligado a ele também será apagado. Não tem volta.`))return;
+  try{await ok(sb.from('respostas').delete().eq('id',rid));toast('Relatório excluído.');location.hash='#/e/'+e.id+'/pessoas'}catch(x){erro(x)}};
+}
+
+/* ---------- PDI ---------- */
+async function pdi(rid){
+ const row=await ok(sb.from('respostas').select('*').eq('id',rid).single());
+ const [e,cargos,lista]=await Promise.all([ok(db.empresa(row.empresa_id)),ok(db.cargos(row.empresa_id)),ok(sb.from('pdis').select('*').eq('resposta_id',rid).order('criado_em',{ascending:false}).limit(1))]);
+ const r=fromDB(row),d=derive(r,cargos);
+ let P=lista[0]||null;
+ if(!P){
+  const cargo=cargos.find(c=>c.id===row.cargo_id);
+  tela(`<section class="band"><div class="wrap" style="max-width:760px"><p class="small mut" style="margin:0 0 6px"><a href="#/r/${rid}">Relatório de ${esc(r.name)}</a></p><h1>Montar PDI</h1>
+   <p style="margin:12px 0">O Plano de Desenvolvimento Individual é montado a partir das lacunas entre ${esc(r.name.split(' ')[0])} e o cargo escolhido, mais o principal ponto de atenção e a principal força do perfil. Depois você edita tudo.</p>
+   <label class="f" style="max-width:26em">Cargo de referência<select id="pc"><option value="">Sem cargo, só o perfil</option>${cargos.map(c=>`<option value="${c.id}" ${cargo&&c.id===cargo.id?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></label>
+   <div class="acts" style="margin-top:16px"><button class="pri" id="ger">Gerar PDI</button></div></div></section>`);
+  $('#ger').onclick=async()=>{const c=cargos.find(x=>x.id===$('#pc').value)||null;const g=gerarPDI(r,d,c);
+   try{await ok(sb.from('pdis').insert({resposta_id:rid,cargo_id:c?.id||null,...g}));pdi(rid)}catch(x){erro(x)}};
+  return}
+ const cargo=cargos.find(c=>c.id===P.cargo_id);
+ const item=(it,i)=>`<div class="pdi-item" data-i="${i}">
+  <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span class="tag">${esc(it.tipo||'Item')}</span><button type="button" class="danger" data-rm="${i}">Remover</button></div>
+  <label class="f">Tema<input data-f="tema" value="${esc(it.tema)}"></label>
+  <label class="f">Situação atual<textarea data-f="situacao" rows="2">${esc(it.situacao)}</textarea></label>
+  <label class="f">Meta<input data-f="meta" value="${esc(it.meta)}"></label>
+  <label class="f">Ações (uma por linha)<textarea data-f="acoes" rows="3">${esc((it.acoes||[]).join('\n'))}</textarea></label>
+  <div class="g3"><label class="f">Prazo<input type="date" data-f="prazo" value="${esc(it.prazo||'')}"></label><label class="f">Responsável<input data-f="responsavel" value="${esc(it.responsavel||'')}"></label><label class="f">Status<select data-f="status">${STATUS.map(s=>`<option ${s===it.status?'selected':''}>${s}</option>`).join('')}</select></label></div>
+  <label class="f">Como medir<input data-f="indicador" value="${esc(it.indicador||'')}" placeholder="Ex.: feedback do gestor, indicador da área, entrega concluída"></label></div>`;
+ const feitos=P.itens.filter(x=>x.status==='Concluído').length;
+ tela(`<section class="band"><div class="wrap" style="max-width:900px"><p class="small mut" style="margin:0 0 6px"><a href="#/r/${rid}">Relatório de ${esc(r.name)}</a></p>
+  <h1>PDI de ${esc(r.name)}</h1><p class="mut" style="margin-top:8px">${esc(e.nome)}${cargo?' · referência: '+esc(cargo.nome):''} · ${feitos} de ${P.itens.length} concluídos · atualizado em ${fmtD(P.atualizado_em)}</p>
+  <form id="fp" style="display:grid;gap:16px;margin-top:20px">
+   <label class="f">Objetivo geral<input id="obj" value="${esc(P.objetivo)}"></label>
+   <div id="itens" style="display:grid;gap:14px">${P.itens.map(item).join('')}</div>
+   <div class="acts"><button type="button" id="add">Adicionar item</button></div>
+   <label class="f">Observações e combinados<textarea id="obs" rows="3">${esc(P.observacoes)}</textarea></label>
+   <div class="bar" style="margin:0 calc(-1*max(5vw,16px))"><span class="small mut">Lembre de salvar antes do PDF.</span><div class="acts"><button class="pri" type="submit">Salvar</button><button type="button" id="pdf">Gerar PDF</button><button type="button" id="refaz">Gerar de novo</button><button type="button" class="danger" id="delp">Excluir PDI</button></div></div>
+  </form></div></section>`);
+ const ler=()=>({objetivo:$('#obj').value.trim(),observacoes:$('#obs').value.trim(),
+  itens:$$('.pdi-item').map(el=>{const o={tipo:P.itens[+el.dataset.i]?.tipo||'Item'};el.querySelectorAll('[data-f]').forEach(x=>o[x.dataset.f]=x.dataset.f==='acoes'?x.value.split('\n').map(s=>s.trim()).filter(Boolean):x.value);return o})});
+ const salvar=async()=>{const v=ler();await ok(sb.from('pdis').update({...v,atualizado_em:new Date().toISOString()}).eq('id',P.id));P={...P,...v};};
+ $('#fp').onsubmit=async ev=>{ev.preventDefault();try{await salvar();toast('PDI salvo.');pdi(rid)}catch(x){erro(x)}};
+ $('#add').onclick=()=>{P.itens=ler().itens.concat([{tipo:'Item livre',tema:'',situacao:'',meta:'',acoes:[],prazo:'',responsavel:'',indicador:'',status:'Não iniciado'}]);const box=$('#itens');box.insertAdjacentHTML('beforeend',item(P.itens.at(-1),P.itens.length-1));liga()};
+ const liga=()=>$$('[data-rm]').forEach(b=>b.onclick=()=>{b.closest('.pdi-item').remove()});liga();
+ $('#pdf').onclick=()=>{try{const v=ler();montaPDFdoPDI({...P,...v},r,d,e.nome,cargo).save('PDI '+limpaNome(r.name)+'.pdf')}catch(x){erro(x)}};
+ $('#refaz').onclick=async()=>{if(!confirm('Gerar o PDI de novo a partir dos dados? As edições atuais serão substituídas.'))return;
+  const g=gerarPDI(r,d,cargo||null);try{await ok(sb.from('pdis').update({...g,atualizado_em:new Date().toISOString()}).eq('id',P.id));pdi(rid)}catch(x){erro(x)}};
+ $('#delp').onclick=async()=>{if(!confirm('Excluir este PDI?'))return;try{await ok(sb.from('pdis').delete().eq('id',P.id));toast('PDI excluído.');location.hash='#/r/'+rid}catch(x){erro(x)}};
+}
+
+/* ---------- teste (quem responde pelo link) ---------- */
+async function teste(token){
+ nav.innerHTML='';
+ const {data,error}=await sb.rpc('convite_info',{p_token:token});
+ const info=data&&data[0];
+ if(error||!info)return tela(`<section class="band"><div class="wrap"><h1>Link inválido</h1><p class="mut" style="margin-top:12px">Este link não existe ou foi desativado. Peça um novo a quem te enviou.</p></div></section>`);
+ const st={step:-1,name:'',role:info.cargo||'',t0:0,nat:new Set(),adp:new Set()};
+ const draw=()=>{
+  if(st.step===-1){tela(`<section class="band"><div class="wrap" style="max-width:820px"><p class="mut small" style="margin:0 0 6px">${esc(info.empresa)}</p><h1>Mapa comportamental</h1>
+   <p style="margin:14px 0;font-size:17px;max-width:62ch">Você recebeu este link para responder um mapeamento de perfil comportamental. São duas etapas de marcar palavras, de 3 a 5 minutos no total.</p>
+   <div class="cards" style="margin:22px 0"><div class="card"><h3>Não existe resposta certa</h3><p class="small mut" style="margin:0">O resultado descreve estilo de trabalho, não capacidade nem caráter. Marque o que é verdade, inclusive os defeitos.</p></div>
+   <div class="card"><h3>Quem vê</h3><p class="small mut" style="margin:0">A resposta vai para quem enviou o link. É material de conversa e desenvolvimento, não critério único de avaliação.</p></div></div>
+   <button class="pri" id="go" style="min-height:52px;padding:0 26px;font-size:17px">Começar o teste</button></div></section>`);
+   $('#go').onclick=()=>{st.step=0;draw()};return}
+  if(st.step===0){tela(`<section class="band"><div class="wrap"><div class="steps"><span class="on"></span><span></span><span></span></div><h1>Antes de começar</h1>
+   <form class="form" id="fm" style="margin-top:18px"><label class="f">Nome completo<input id="iName" autocomplete="name" required value="${esc(st.name)}"></label><label class="f">Cargo ou vaga<input id="iRole" value="${esc(st.role)}"></label><div><button class="pri">Começar</button></div></form></div></section>`);
+   $('#fm').onsubmit=ev=>{ev.preventDefault();st.name=$('#iName').value.trim();st.role=$('#iRole').value.trim();if(!st.name)return;st.step=1;st.t0=Date.now();draw()};return}
+  if(st.step===3){tela(`<section class="band"><div class="wrap" style="max-width:780px"><h1>Respostas registradas</h1><p style="margin:14px 0;font-size:17px;max-width:62ch">Obrigado, ${esc(st.name.split(' ')[0])}. O resultado não aparece aqui de propósito: a devolutiva é feita pessoalmente, com quem pediu o teste. Pode fechar a página.</p></div></section>`);return}
+  const set=st.step===1?st.nat:st.adp;
+  tela(`<section class="band"><div class="wrap"><div class="steps"><span class="on"></span><span class="on"></span><span class="${st.step===2?'on':''}"></span></div>
+   <p class="mut small" style="margin-bottom:6px">Etapa ${st.step} de 2</p><h1>${st.step===1?'Como eu sou':'Como o ambiente espera que eu seja'}</h1>
+   <p style="margin-top:10px;max-width:62ch">${st.step===1?'Marque todas as palavras que descrevem você de verdade, no seu jeito natural, inclusive os defeitos.':'Agora marque as palavras que descrevem como você sente que precisa ser no trabalho, para atender ao que esperam de você.'}</p>
+   <div class="chips">${ORDER.map(i=>`<button class="chip" data-w="${esc(W[i].w)}" aria-pressed="${set.has(W[i].w)}">${esc(W[i].w)}</button>`).join('')}</div></div></section>
+   <div class="bar"><span id="cnt" class="mut small"></span><div class="acts"><button id="bk">Voltar</button><button class="pri" id="nx"></button></div></div>`);
+  const upd=()=>{const n=set.size;$('#cnt').textContent=n+(n===1?' palavra marcada':' palavras marcadas')+(n<6?', marque pelo menos 6':'');$('#nx').disabled=n<6;$('#nx').textContent=st.step===1?'Próxima etapa':'Enviar respostas'};
+  $$('.chip').forEach(b=>b.onclick=()=>{const w=b.dataset.w;set.has(w)?set.delete(w):set.add(w);b.setAttribute('aria-pressed',set.has(w));upd()});
+  $('#bk').onclick=()=>{st.step--;draw()};
+  $('#nx').onclick=async()=>{if(st.step===1){st.step=2;return draw()}
+   const b=$('#nx');b.disabled=true;b.textContent='Enviando.';
+   for(let i=0;i<3;i++){const {error}=await sb.rpc('enviar_resposta',{p_token:token,p_nome:st.name,p_cargo:st.role,p_secs:Math.round((Date.now()-st.t0)/1000),p_nat:[...st.nat],p_adp:[...st.adp]});
+    if(!error){st.step=3;return draw()}await new Promise(f=>setTimeout(f,1500))}
+   b.disabled=false;b.textContent='Tentar enviar de novo';toast('Não consegui enviar. Confira a internet e tente de novo.')};
+  upd()};
+ draw();
+}
+
+/* ---------- início ---------- */
+async function checaAdmin(){admin=false;if(!sessao)return;const {data}=await sb.rpc('is_admin');admin=!!data}
+// o callback não pode esperar outras chamadas do Supabase, senão trava: adia com setTimeout
+sb.auth.onAuthStateChange((ev,s)=>{const antes=sessao?.user?.id;sessao=s;if(s?.user?.id!==antes)setTimeout(async()=>{await checaAdmin();rota()},0)});
+(async()=>{const {data}=await sb.auth.getSession();sessao=data.session;await checaAdmin();rota()})();
