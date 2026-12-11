@@ -164,6 +164,30 @@ body.rsp-abre .rsp-hero.abertura>.wrap{width:100%}
 body.rsp-abre .rsp-body.abertura{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 body.rsp-abre .cta-fixo{padding-top:9px;padding-bottom:calc(9px + env(safe-area-inset-bottom))}
 body.rsp-abre .cta-fixo button.pri{min-height:50px}
+/* abertura: a escala --k é ajustada por JS para ocupar a tela sem rolagem */
+body.rsp-abre .rsp-hero.abertura{padding-top:calc(16px*var(--k,1));padding-bottom:calc(18px*var(--k,1))}
+body.rsp-abre .rsp-hero.abertura .wrap{gap:calc(9px*var(--k,1))}
+body.rsp-abre .rsp-hero.abertura h1{font-size:min(calc(23px*var(--k,1)),9vw)}
+body.rsp-abre .rsp-hero.abertura p{font-size:calc(14.5px*var(--k,1))}
+body.rsp-abre .rsp-hero.abertura .rsp-meta span{font-size:calc(12px*var(--k,1));padding:calc(4px*var(--k,1)) calc(9px*var(--k,1))}
+body.rsp-abre .rsp-hero.abertura .rsp-eyebrow{font-size:calc(12px*var(--k,1))}
+body.rsp-abre .rsp-hero.abertura .disc-mark{width:calc(38px*var(--k,1))}
+body.rsp-abre .rsp-hero.abertura .disc-mark i{font-size:calc(11px*var(--k,1))}
+body.rsp-abre .rsp-body.abertura{padding-top:calc(12px*var(--k,1))}
+body.rsp-abre .rsp-body.abertura h2{font-size:calc(16px*var(--k,1));margin-bottom:calc(10px*var(--k,1))}
+body.rsp-abre .rsp-body.abertura .passos{margin-bottom:calc(14px*var(--k,1))}
+body.rsp-abre .rsp-body.abertura .passos li{grid-template-columns:calc(28px*var(--k,1)) 1fr;padding-bottom:calc(10px*var(--k,1))}
+body.rsp-abre .rsp-body.abertura .passos li:last-child{padding-bottom:0}
+body.rsp-abre .rsp-body.abertura .passos li:not(:last-child)::before{left:calc(14px*var(--k,1) - 1px);top:calc(28px*var(--k,1))}
+body.rsp-abre .rsp-body.abertura .passos b.n{width:calc(28px*var(--k,1));height:calc(28px*var(--k,1));font-size:calc(13px*var(--k,1))}
+body.rsp-abre .rsp-body.abertura .passos h3{font-size:calc(14.5px*var(--k,1))}
+body.rsp-abre .rsp-body.abertura .passos p{font-size:calc(13px*var(--k,1))}
+body.rsp-abre .rsp-body.abertura .garantias{gap:calc(8px*var(--k,1))}
+body.rsp-abre .rsp-body.abertura .garantia{grid-template-columns:calc(32px*var(--k,1)) 1fr;padding:calc(9px*var(--k,1)) calc(12px*var(--k,1))}
+body.rsp-abre .rsp-body.abertura .garantia svg{width:calc(32px*var(--k,1));height:calc(32px*var(--k,1))}
+body.rsp-abre .rsp-body.abertura .garantia h3{font-size:calc(14px*var(--k,1))}
+body.rsp-abre .rsp-body.abertura .garantia p{font-size:calc(12.5px*var(--k,1))}
+body.rsp-abre .cta-fixo button.pri{min-height:min(calc(50px*var(--k,1)),62px);font-size:min(calc(17px*var(--k,1)),20px)}
 @media(min-width:760px){.cta-fixo{position:static;background:none;border:0;padding:8px 0 0;backdrop-filter:none}.cta-fixo .wrap{justify-content:flex-start}.cta-fixo button.pri{flex:0 0 auto;padding:0 34px}.rsp-body{padding-bottom:50px}.garantias{grid-template-columns:1fr 1fr}}
 
 .cha-box{margin-top:24px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}

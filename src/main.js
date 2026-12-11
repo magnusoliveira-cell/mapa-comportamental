@@ -472,6 +472,17 @@ async function pdi(rid){
 }
 
 /* ---------- teste (quem responde pelo link) ---------- */
+// abertura do convite: maior escala de texto que cabe na tela sem rolagem (só celular)
+function ajustaAbertura(){
+ const b=document.body,g=document.querySelector('.garantias'),c=document.querySelector('.cta-fixo');
+ if(!g||!c||!b.classList.contains('rsp-abre'))return;
+ if(innerWidth>=760){b.style.removeProperty('--k');return}
+ const cabe=()=>g.getBoundingClientRect().bottom+window.scrollY<=c.getBoundingClientRect().top+window.scrollY-6;
+ let k=1;b.style.setProperty('--k',k);if(!cabe())return;
+ for(let t=1.02;t<=1.4;t+=.02){b.style.setProperty('--k',t.toFixed(2));if(!cabe())break;k=t}
+ b.style.setProperty('--k',k.toFixed(2))}
+addEventListener('resize',()=>requestAnimationFrame(ajustaAbertura));
+document.fonts?.addEventListener?.('loadingdone',()=>requestAnimationFrame(ajustaAbertura));
 async function teste(token){
  nav.innerHTML='';
  const {data,error}=await sb.rpc('convite_info',{p_token:token});
@@ -504,7 +515,7 @@ async function teste(token){
      <div class="garantia">${ico.cadeado}<div><h3>Resposta confidencial</h3><p>Os dados são salvos na plataforma. A resposta é usada para conversa e desenvolvimento, nunca como critério único de avaliação.</p></div></div>
     </div></div></section>
     <div class="cta-fixo"><div class="wrap"><button class="pri" id="go">Começar o teste</button></div></div>`);
-   document.body.classList.add('rsp-abre');$('#go').onclick=()=>{document.body.classList.remove('rsp-abre');st.step=0;draw()};return}
+   document.body.classList.add('rsp-abre');ajustaAbertura();document.fonts?.ready.then(ajustaAbertura);[300,900,2000].forEach(t=>setTimeout(ajustaAbertura,t));$('#go').onclick=()=>{document.body.classList.remove('rsp-abre');st.step=0;draw()};return}
   if(st.step===0){
    tela(hero(1,'Seus dados','Confira as informações antes de começar.',true)+
    `<section class="rsp-body"><div class="wrap"><form class="form" id="fm">
