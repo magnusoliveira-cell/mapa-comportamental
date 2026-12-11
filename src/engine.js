@@ -151,7 +151,9 @@ export function derive(r,cargos=[]){
  const ord=[...F].sort((x,y)=>p[y]-p[x]);
  const diff=F.reduce((s,f)=>s+Math.abs(q[f]-p[f]),0)/2, amp=p[ord[0]]-p[ord[3]];
  const eP=cl((N-5)/25*100), inter=r.adp.filter(w=>r.nat.includes(w)).length;
- const ind={exig:cl(diff*3),ener:cl(eP-diff*1.2),aprov:cl(inter/M*100),moral:cl((a.pos/M-.6)/.4*100),posit:cl((n.pos/N-.6)/.4*100),flex:cl(100-amp*3.5),ampl:cl(amp*4),auto:cl(eP*.5+(p.E+p.A-40)*2+25),incit:cl((p.I*1.3+p.E*.7-20)*2.5)};
+ // moral: quanto do próprio jeito a pessoa manteria (palavras da etapa 1 repetidas na 2) e quanto se vê com pontos fortes.
+ // Quem quer mudar muito de si e marca muitos pontos negativos tem moral baixa.
+ const ind={exig:cl(diff*3),ener:cl(eP-diff*1.2),aprov:cl(inter/M*100),moral:cl(((inter/N)*.6+(n.pos/N)*.4-.35)/.5*100),posit:cl((n.pos/N-.6)/.4*100),flex:cl(100-amp*3.5),ampl:cl(amp*4),auto:cl(eP*.5+(p.E+p.A-40)*2+25),incit:cl((p.I*1.3+p.E*.7-20)*2.5)};
  const pp={},np={};F.forEach(f=>{pp[f]=n.pos?n.pf[f]/n.pos*100:0;np[f]=n.neg?n.nf[f]/n.neg*100:0});
  return fim(p,{q,ind,pp,np,N,M,val:validity(r,N,n.neg)})}
 
