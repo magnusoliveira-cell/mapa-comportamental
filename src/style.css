@@ -135,4 +135,28 @@ body.rsp .top{display:none}
 .contador b{color:var(--ink);font-family:"Space Grotesk",sans-serif;font-size:18px}
 .rsp-body .form{max-width:none}
 .ok-circ{width:72px;height:72px;border-radius:50%;background:#2b9a66;display:grid;place-items:center;color:#fff;font-size:36px;margin-bottom:6px}
+.rsp-hero.abertura{padding:16px max(5vw,20px) 18px}
+.rsp-hero.abertura .wrap{gap:9px}
+.rsp-hero.abertura .disc-mark{width:38px;gap:3px}.rsp-hero.abertura .disc-mark i{font-size:11px;border-radius:5px}
+.rsp-hero.abertura h1{font-size:clamp(23px,6.2vw,38px)}
+.rsp-hero.abertura .rsp-top{align-items:center}
+.rsp-hero.abertura p{font-size:14.5px;line-height:1.45}
+.rsp-hero.abertura .rsp-meta{margin-top:0}.rsp-hero.abertura .rsp-meta span{font-size:12px;padding:4px 9px}
+.rsp-body.abertura{padding-top:16px}
+.rsp-body.abertura h2{font-size:16px;margin-bottom:10px}
+.rsp-body.abertura .passos{margin-bottom:14px}
+.rsp-body.abertura .passos li{grid-template-columns:28px 1fr;gap:10px;padding-bottom:10px}
+.rsp-body.abertura .passos li:not(:last-child)::before{left:13px;top:28px}
+.rsp-body.abertura .passos b.n{width:28px;height:28px;font-size:13px}
+.rsp-body.abertura .passos h3{margin:3px 0 0;font-size:14.5px}
+.rsp-body.abertura .passos p{font-size:13px;line-height:1.35}
+.rsp-body.abertura .garantias{gap:8px}
+.rsp-body.abertura .garantia{grid-template-columns:32px 1fr;gap:10px;padding:10px 12px;border-radius:12px}
+.rsp-body.abertura .garantia svg{width:32px;height:32px;padding:7px;border-radius:8px}
+.rsp-body.abertura .garantia h3{font-size:14px;margin:0 0 1px}
+.rsp-body.abertura .garantia p{font-size:12.5px;line-height:1.35}
+.rsp-body.abertura .passos li:last-child{padding-bottom:0}
+.rsp-body.abertura .garantia{padding:9px 12px}
+body.rsp-abre .cta-fixo{padding-top:9px;padding-bottom:calc(9px + env(safe-area-inset-bottom))}
+body.rsp-abre .cta-fixo button.pri{min-height:50px}
 @media(min-width:760px){.cta-fixo{position:static;background:none;border:0;padding:8px 0 0;backdrop-filter:none}.cta-fixo .wrap{justify-content:flex-start}.cta-fixo button.pri{flex:0 0 auto;padding:0 34px}.rsp-body{padding-bottom:50px}.garantias{grid-template-columns:1fr 1fr}}

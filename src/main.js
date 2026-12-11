@@ -42,7 +42,7 @@ async function rota(){
  const h=location.hash.slice(1)||'/';
  const p=h.split('/').filter(Boolean);
  if(p[0]==='t')return teste(p[1]);
- document.body.classList.remove('rsp');
+ document.body.classList.remove('rsp','rsp-abre');
  if(!sessao){nav.innerHTML='';return login()}
  if(!admin){nav.innerHTML=`<button id="sair">Sair</button>`;nav.querySelector('#sair').onclick=sair;
   return tela(`<section class="band"><div class="wrap"><h1>Sem acesso</h1><p class="mut" style="margin-top:12px">Esta conta (${esc(sessao.user.email)}) entrou, mas não está na lista de administradores do Mapa comportamental.</p></div></section>`)}
@@ -458,21 +458,21 @@ async function teste(token){
   <h1>${titulo}</h1>${texto?`<p>${texto}</p>`:''}</div></header>`;
  const draw=()=>{
   if(st.step===-1){
-   tela(hero(0,'Mapeamento de perfil comportamental',`${st.name?esc(st.name.split(' ')[0])+', você':'Você'} foi convidado(a) para responder um mapeamento rápido do seu estilo de trabalho.`)
-   .replace('</p></div></header>',`</p><div class="rsp-meta"><span>⏱ 3 a 5 minutos</span><span>📱 Funciona no celular</span>${info.cargo?`<span>💼 ${esc(info.cargo)}</span>`:''}</div></div></header>`)+
-   `<section class="rsp-body"><div class="wrap">
+   tela(hero(0,'Mapeamento de perfil comportamental',`${st.name?esc(st.name.trim())+', você':'Você'} foi convidado(a) para responder um mapeamento rápido do seu estilo de trabalho.`)
+   .replace('</p></div></header>',`</p><div class="rsp-meta"><span>⏱ 3 a 5 min</span>${info.cargo?`<span>💼 ${esc(info.cargo)}</span>`:''}</div></div></header>`).replace('class="rsp-hero"','class="rsp-hero abertura"').replace('<span class="rsp-marca">Mapa comportamental</span>',`<span class="rsp-eyebrow">Convite · ${esc(info.empresa)}</span>`).replace(/<\/div>\s*<span class="rsp-eyebrow">Convite[^<]*<\/span>\s*<h1>/,'</div><h1>')+
+   `<section class="rsp-body abertura"><div class="wrap">
     <h2>Como funciona</h2>
     <ol class="passos">
      <li><b class="n">1</b><div><h3>Seus dados</h3><p>Nome e cargo, para identificar a resposta.</p></div></li>
-     <li><b class="n">2</b><div><h3>Como você é</h3><p>Marque as palavras que descrevem o seu jeito natural.</p></div></li>
-     <li><b class="n">3</b><div><h3>Como o trabalho pede que você seja</h3><p>Marque as palavras que o ambiente espera de você.</p></div></li>
+     <li><b class="n">2</b><div><h3>Como você é</h3><p>Palavras que descrevem seu jeito natural.</p></div></li>
+     <li><b class="n">3</b><div><h3>Como o trabalho pede que você seja</h3><p>Palavras que o ambiente espera de você.</p></div></li>
     </ol>
     <div class="garantias">
-     <div class="garantia">${ico.alvo}<div><h3>Não existe resposta certa</h3><p>O resultado descreve estilo de trabalho, não capacidade nem caráter. Marque o que é verdade hoje, inclusive os defeitos.</p></div></div>
+     <div class="garantia">${ico.alvo}<div><h3>Não existe resposta certa</h3><p>O resultado descreve estilo de trabalho, não capacidade. Marque o que é verdade hoje.</p></div></div>
      <div class="garantia">${ico.cadeado}<div><h3>Resposta confidencial</h3><p>Os dados são salvos na plataforma. A resposta é usada para conversa e desenvolvimento, nunca como critério único de avaliação.</p></div></div>
     </div></div></section>
     <div class="cta-fixo"><div class="wrap"><button class="pri" id="go">Começar o teste</button></div></div>`);
-   $('#go').onclick=()=>{st.step=0;draw()};return}
+   document.body.classList.add('rsp-abre');$('#go').onclick=()=>{document.body.classList.remove('rsp-abre');st.step=0;draw()};return}
   if(st.step===0){
    tela(hero(1,'Seus dados','Confira as informações antes de começar.',true)+
    `<section class="rsp-body"><div class="wrap"><form class="form" id="fm">
