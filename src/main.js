@@ -17,7 +17,7 @@ function toast(t){const d=document.createElement('div');d.className='toast';d.ro
 const erro=(e)=>{console.error(e);toast('Não deu certo: '+(e?.message||e))};
 const tela=html=>{app.innerHTML=html;window.scrollTo(0,0)};
 const linkTeste=tok=>location.origin+location.pathname+'#/t/'+tok;
-const fromDB=r=>({id:r.id,name:r.nome,role:r.cargo_texto,date:r.data,secs:r.secs,nat:r.nat||[],adp:r.adp||[],pct:r.pct||null,cargo_id:r.cargo_id,empresa_id:r.empresa_id});
+const fromDB=r=>({id:r.id,name:r.nome,role:r.cargo_texto,date:r.data,secs:r.secs,nat:r.nat||[],adp:r.adp||[],pct:r.pct||null,email:r.email||'',cargo_id:r.cargo_id,empresa_id:r.empresa_id});
 
 /* ---------- peças de gráfico ---------- */
 const rowBar=(lb,v,max,col,rb,mark)=>`<div class="row"><div class="lb">${esc(lb)}</div><div class="trk"><i style="width:${Math.min(100,v/max*100)}%;background:${col}"></i>${mark!=null?`<em style="left:${Math.min(100,mark/max*100)}%" title="Exigido"></em>`:''}</div><div class="lv">${rb}</div></div>`;
@@ -347,7 +347,7 @@ async function relatorio(rid){
  tela(`<section class="band"><div class="wrap hero">
   <p class="small mut noprint" style="margin:0"><a href="#/e/${e.id}/pessoas">${esc(e.nome)} · Pessoas</a></p>
   <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;justify-content:space-between">
-   <div><p class="mut small" style="margin-bottom:6px">${esc(r.name)}${r.role?', '+esc(r.role):''}, ${fmtD(r.date)}</p><h1>${FN[f1]} com traço ${FN[f2]}</h1></div>${modos}</div>
+   <div><p class="mut small" style="margin-bottom:6px">${esc(r.name)}${r.role?', '+esc(r.role):''}, ${fmtD(r.date)}${r.email?` · <a href="mailto:${esc(r.email)}">${esc(r.email)}</a>`:''}</p><h1>${FN[f1]} com traço ${FN[f2]}</h1></div>${modos}</div>
   <p class="mut small" style="margin:0">${MODOS[modo][1]}</p>
   <div class="stack4" role="img" aria-label="Distribuição dos quatro fatores">${d.ord.map(f=>`<div style="flex-grow:${p[f]};background:var(--${f});color:${f==='I'?'#111214':'#fff'}"><b>${p[f].toFixed(1)}%</b><span>${FN[f]}</span></div>`).join('')}</div>
   <div class="tags"><span class="tag">Código ${d.code}</span><span class="tag">Decisão: ${d.dec.txt.toLowerCase()}</span>${d.soPct?'<span class="tag">Importado, só percentuais</span>':`<span class="tag">Tempo ${fmtT(r.secs)}</span><span class="tag">${graves.length?'Validade: verificar':'Teste consistente'}</span>`}${m?tagMatch(m.total):''}</div>
@@ -495,7 +495,7 @@ async function teste(token){
  const {data,error}=await sb.rpc('convite_info',{p_token:token});
  const info=data&&data[0];
  if(error||!info)return tela(`<section class="band"><div class="wrap"><h1>Link indisponível</h1><p class="mut" style="margin-top:12px">Este link não existe, foi desativado ou já foi respondido. Se precisar responder de novo, peça um novo link a quem te convidou.</p></div></section>`);
- const st={step:-1,name:info.nome||'',role:info.cargo||'',t0:0,nat:new Set(),adp:new Set()};
+ const st={step:-1,name:info.nome||'',role:info.cargo||'',email:info.email||'',t0:0,nat:new Set(),adp:new Set()};
  document.body.classList.add('rsp');
  const marca=`<div class="disc-mark" aria-hidden="true"><i>C</i><i>P</i><i>E</i><i>A</i></div>`;
  const ico={
@@ -513,7 +513,7 @@ async function teste(token){
    `<section class="rsp-body abertura"><div class="wrap">
     <h2>Como funciona</h2>
     <ol class="passos">
-     <li><b class="n">1</b><div><h3>Seus dados</h3><p>Nome e cargo, para identificar a resposta.</p></div></li>
+     <li><b class="n">1</b><div><h3>Seus dados</h3><p>Nome, cargo e e-mail, para identificar a resposta.</p></div></li>
      <li><b class="n">2</b><div><h3>Como você é</h3><p>Palavras que descrevem seu jeito natural.</p></div></li>
      <li><b class="n">3</b><div><h3>Como o trabalho pede que você seja</h3><p>Palavras que o ambiente espera de você.</p></div></li>
     </ol>
@@ -524,13 +524,14 @@ async function teste(token){
     <div class="cta-fixo"><div class="wrap"><button class="pri" id="go">Começar o teste</button></div></div>`);
    document.body.classList.add('rsp-abre');ajustaAbertura();document.fonts?.ready.then(ajustaAbertura);[300,900,2000].forEach(t=>setTimeout(ajustaAbertura,t));$('#go').onclick=()=>{document.body.classList.remove('rsp-abre');st.step=0;draw()};return}
   if(st.step===0){
-   tela(hero(1,'Seus dados','Confira as informações antes de começar.',true)+
+   tela(hero(1,'Seus dados','Preencha os três campos para começar.',true)+
    `<section class="rsp-body"><div class="wrap"><form class="form" id="fm">
-    <label class="f">Nome completo<input id="iName" autocomplete="name" required value="${esc(st.name)}"></label>
-    <label class="f">Cargo ou vaga<input id="iRole" value="${esc(st.role)}" placeholder="Opcional"></label>
+    <label class="f">Nome completo<input id="iName" autocomplete="name" required minlength="3" placeholder="Nome e sobrenome" value="${esc(st.name)}"></label>
+    <label class="f">Cargo<input id="iRole" autocomplete="organization-title" required placeholder="Cargo atual ou vaga pretendida" value="${esc(st.role)}"></label>
+    <label class="f">E-mail<input id="iMail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" required placeholder="seu@email.com" value="${esc(st.email)}"></label>
     <div class="cta-fixo"><div class="wrap"><button type="button" class="sec2" id="bk0">Voltar</button><button class="pri">Continuar</button></div></div></form></div></section>`);
    $('#bk0').onclick=()=>{st.step=-1;draw()};
-   $('#fm').onsubmit=ev=>{ev.preventDefault();st.name=$('#iName').value.trim();st.role=$('#iRole').value.trim();if(!st.name)return;st.step=1;st.t0=st.t0||Date.now();draw()};return}
+   $('#fm').onsubmit=ev=>{ev.preventDefault();st.name=$('#iName').value.trim();st.role=$('#iRole').value.trim();st.email=$('#iMail').value.trim().toLowerCase();if(!st.name||!st.role||!st.email)return;st.step=1;st.t0=st.t0||Date.now();draw()};return}
   if(st.step===3){
    tela(hero(0,'Respostas enviadas','',true).replace(/<span class="rsp-eyebrow">.*?<\/span>/,'')+
    `<section class="rsp-body"><div class="wrap"><div class="ok-circ" aria-hidden="true">✓</div>
@@ -547,7 +548,7 @@ async function teste(token){
   $('#bk').onclick=()=>{st.step--;draw()};
   $('#nx').onclick=async()=>{if(st.step===1){st.step=2;return draw()}
    const b=$('#nx');b.disabled=true;b.textContent='Enviando.';
-   for(let i=0;i<3;i++){const {error}=await sb.rpc('enviar_resposta',{p_token:token,p_nome:st.name,p_cargo:st.role,p_secs:Math.round((Date.now()-st.t0)/1000),p_nat:[...st.nat],p_adp:[...st.adp]});
+   for(let i=0;i<3;i++){const {error}=await sb.rpc('enviar_resposta',{p_token:token,p_nome:st.name,p_cargo:st.role,p_email:st.email,p_secs:Math.round((Date.now()-st.t0)/1000),p_nat:[...st.nat],p_adp:[...st.adp]});
     if(!error){st.step=3;return draw()}await new Promise(f=>setTimeout(f,1500))}
    b.disabled=false;b.textContent='Tentar enviar de novo';toast('Não consegui enviar. Confira a internet e tente de novo.')};
   upd()};
