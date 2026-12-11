@@ -8,7 +8,7 @@ import { alertas, momento, pedidoAmbiente, intensidade, entrevista, devolutiva }
 const RGB={E:[214,58,42],I:[236,160,0],P:[46,150,96],A:[44,98,200]};
 const INK=[24,26,30],MUT=[96,100,108],LINHA=[214,217,222],SOFT=[242,243,246],FAIXA=[31,41,55];
 const AZUL=[37,84,214],VERM=[205,40,40];
-const sigla={'Muito baixo':'MB','Baixo':'B','Normal baixo':'NB','Normal alto':'NA','Alto':'A','Muito alto':'MA'};
+const sigla={'Extremamente baixo':'EB','Extremamente alto':'EA','Muito baixo':'MB','Baixo':'B','Normal baixo':'NB','Normal alto':'NA','Alto':'A','Muito alto':'MA'};
 
 const INDX=[
  ['EN','Energia','ener','Fôlego disponível agora para trabalhar, mudar e absorver pressão. Já desconta o esforço que o ambiente exige. Se estiver baixa, olhe o IEM: pode ser o ambiente pedindo demais.'],

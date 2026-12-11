@@ -108,10 +108,10 @@ export const low=s=>s.charAt(0).toLowerCase()+s.slice(1);
 
 // Faixas por fator, calibradas com laudos de referência: cada fator tem média própria na população
 // (Executor e Comunicador aparecem mais que Planejador e Analista), então o mesmo percentual
-// pode ser "baixo" num fator e "alto" em outro. Limites: MB|B|NB|NA|A|MA.
-export const FAIXA={E:[21.5,25.5,26.3,27.1,32],I:[20,26.05,26.3,26.55,30.5],P:[21,23.3,23.8,24.3,28.7],A:[17,23.1,23.6,24.1,30]};
-export const NIVF=['Muito baixo','Baixo','Normal baixo','Normal alto','Alto','Muito alto'];
-export const nivelIdx=(f,v)=>{const t=FAIXA[f];let i=0;while(i<5&&v>=t[i])i++;return i};
+// pode ser "baixo" num fator e "alto" em outro. Limites: EB|MB|B|NB|NA|A|MA|EA.
+export const FAIXA={E:[16,21.5,25.2,25.6,26,30.5,38],I:[14,20,26.05,26.3,26.55,30.5,40],P:[16,21,23.3,23.8,24.3,28.7,36],A:[14,17,23.1,23.6,24.1,30,37]};
+export const NIVF=['Extremamente baixo','Muito baixo','Baixo','Normal baixo','Normal alto','Alto','Muito alto','Extremamente alto'];
+export const nivelIdx=(f,v)=>{const t=FAIXA[f];let i=0;while(i<7&&v>=t[i])i++;return i};
 export const lvF=(f,v)=>NIVF[nivelIdx(f,v)];
 
 // Forma: (Executor + Analista) contra (Comunicador + Planejador).
@@ -119,7 +119,7 @@ export const lvF=(f,v)=>NIVF[nivelIdx(f,v)];
 export function decisao(p){
  const rac=(p.A+p.E)-(p.I+p.P), vel=p.E-p.P;
  const nr=rac>=20?'Extremamente racional':rac>=7?'Muito racional':rac>=-3.25?'Racional':rac>=-12?'Emocional':rac>=-22?'Muito emocional':'Extremamente emocional';
- const nv=vel>=8?'Muito rápido':vel>=1?'Rápido':vel>=-2.3?'Velocidade normal':vel>=-8?'Comedido':'Muito comedido';
+ const nv=vel>=8?'Muito rápido':vel>=2.2?'Rápido':vel>=-2.3?'Velocidade normal':vel>=-8?'Comedido':'Muito comedido';
  return{rac,vel,nr,nv,txt:nr+', '+nv.toLowerCase()}}
 
 function count(list){const c={E:0,I:0,P:0,A:0},pf={E:0,I:0,P:0,A:0},nf={E:0,I:0,P:0,A:0};let pos=0,neg=0;

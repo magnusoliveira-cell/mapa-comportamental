@@ -5,7 +5,7 @@ import { F, FN, T, W, lvI, FAIXA } from './engine.js';
 /* ---------- intensidade de cada fator ---------- */
 const NIV=['Extremamente baixo','Muito baixo','Baixo','Alto','Muito alto','Extremamente alto'];
 // centro em cada fator = média calibrada (limite entre Normal baixo e Normal alto)
-export const nivelFator=(v,f)=>{const t=FAIXA[f];return v<t[0]-5?0:v<t[0]?1:v<t[2]?2:v<t[4]?3:v<t[4]+8?4:5};
+export const nivelFator=(v,f)=>{const t=FAIXA[f];return v<t[0]?0:v<t[1]?1:v<t[3]?2:v<t[5]?3:v<t[6]?4:5};
 const ESCALA={
  E:['Evita confronto e risco; tende a se omitir em decisões','Cede com facilidade e prefere que outros decidam','Cooperativo, conciliador, cauteloso com riscos','Gosta de desafio, autoconfiante, toma iniciativa','Ousado, competitivo e muito independente','Impositivo; pode atropelar pessoas para chegar ao resultado'],
  I:['Muito reservado; evita exposição e contato social','Discreto e sensível a críticas','Pensativo e sério; escolhe bem quando falar','Comunicativo, otimista e persuasivo','Muito expansivo e idealista; adapta-se rápido','Disperso; pode soar superficial ou inconveniente'],
