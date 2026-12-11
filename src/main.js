@@ -42,6 +42,7 @@ async function rota(){
  const h=location.hash.slice(1)||'/';
  const p=h.split('/').filter(Boolean);
  if(p[0]==='t')return teste(p[1]);
+ document.body.classList.remove('rsp');
  if(!sessao){nav.innerHTML='';return login()}
  if(!admin){nav.innerHTML=`<button id="sair">Sair</button>`;nav.querySelector('#sair').onclick=sair;
   return tela(`<section class="band"><div class="wrap"><h1>Sem acesso</h1><p class="mut" style="margin-top:12px">Esta conta (${esc(sessao.user.email)}) entrou, mas não está na lista de administradores do Mapa comportamental.</p></div></section>`)}
@@ -443,26 +444,55 @@ async function teste(token){
  nav.innerHTML='';
  const {data,error}=await sb.rpc('convite_info',{p_token:token});
  const info=data&&data[0];
- if(error||!info)return tela(`<section class="band"><div class="wrap"><h1>Link inválido</h1><p class="mut" style="margin-top:12px">Este link não existe ou foi desativado. Peça um novo a quem te enviou.</p></div></section>`);
+ if(error||!info)return tela(`<section class="band"><div class="wrap"><h1>Link indisponível</h1><p class="mut" style="margin-top:12px">Este link não existe, foi desativado ou já foi respondido. Se precisar responder de novo, peça um novo link a quem te convidou.</p></div></section>`);
  const st={step:-1,name:info.nome||'',role:info.cargo||'',t0:0,nat:new Set(),adp:new Set()};
+ document.body.classList.add('rsp');
+ const marca=`<div class="disc-mark" aria-hidden="true"><i>C</i><i>P</i><i>E</i><i>A</i></div>`;
+ const ico={
+  alvo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>',
+  cadeado:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  relogio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'};
+ const hero=(etapa,titulo,texto,compacto)=>`<header class="rsp-hero${compacto?' compacto':''}"><div class="wrap">
+  <div class="rsp-top"><span class="rsp-marca">Mapa comportamental</span>${marca}</div>
+  ${etapa?`<div class="rsp-prog" aria-label="Etapa ${etapa} de 3">${[1,2,3].map(i=>`<span class="${i<=etapa?'on':''}"></span>`).join('')}</div><span class="small" style="color:#c7d2fe">Etapa ${etapa} de 3</span>`:`<span class="rsp-eyebrow">Convite · ${esc(info.empresa)}</span>`}
+  <h1>${titulo}</h1>${texto?`<p>${texto}</p>`:''}</div></header>`;
  const draw=()=>{
-  if(st.step===-1){tela(`<section class="band"><div class="wrap" style="max-width:820px"><p class="mut small" style="margin:0 0 6px">${esc(info.empresa)}</p><h1>Mapa comportamental</h1>
-   <p style="margin:14px 0;font-size:17px;max-width:62ch">Você recebeu este link para responder um mapeamento de perfil comportamental. São duas etapas de marcar palavras, de 3 a 5 minutos no total.</p>
-   <div class="cards" style="margin:22px 0"><div class="card"><h3>Não existe resposta certa</h3><p class="small mut" style="margin:0">O resultado descreve estilo de trabalho, não capacidade nem caráter. Marque o que é verdade, inclusive os defeitos.</p></div>
-   <div class="card"><h3>Quem vê</h3><p class="small mut" style="margin:0">A resposta vai para quem enviou o link. É material de conversa e desenvolvimento, não critério único de avaliação.</p></div></div>
-   <button class="pri" id="go" style="min-height:52px;padding:0 26px;font-size:17px">Começar o teste</button></div></section>`);
+  if(st.step===-1){
+   tela(hero(0,'Mapeamento de perfil comportamental',`${st.name?esc(st.name.split(' ')[0])+', você':'Você'} foi convidado(a) para responder um mapeamento rápido do seu estilo de trabalho.`)
+   .replace('</p></div></header>',`</p><div class="rsp-meta"><span>⏱ 3 a 5 minutos</span><span>📱 Funciona no celular</span>${info.cargo?`<span>💼 ${esc(info.cargo)}</span>`:''}</div></div></header>`)+
+   `<section class="rsp-body"><div class="wrap">
+    <h2>Como funciona</h2>
+    <ol class="passos">
+     <li><b class="n">1</b><div><h3>Seus dados</h3><p>Nome e cargo, para identificar a resposta.</p></div></li>
+     <li><b class="n">2</b><div><h3>Como você é</h3><p>Marque as palavras que descrevem o seu jeito natural.</p></div></li>
+     <li><b class="n">3</b><div><h3>Como o trabalho pede que você seja</h3><p>Marque as palavras que o ambiente espera de você.</p></div></li>
+    </ol>
+    <div class="garantias">
+     <div class="garantia">${ico.alvo}<div><h3>Não existe resposta certa</h3><p>O resultado descreve estilo de trabalho, não capacidade nem caráter. Marque o que é verdade hoje, inclusive os defeitos.</p></div></div>
+     <div class="garantia">${ico.cadeado}<div><h3>Resposta confidencial</h3><p>Vai apenas para ${esc(info.empresa)}. É usada para conversa e desenvolvimento, nunca como critério único de avaliação.</p></div></div>
+    </div></div></section>
+    <div class="cta-fixo"><div class="wrap"><button class="pri" id="go">Começar o teste</button></div></div>`);
    $('#go').onclick=()=>{st.step=0;draw()};return}
-  if(st.step===0){tela(`<section class="band"><div class="wrap"><div class="steps"><span class="on"></span><span></span><span></span></div><h1>Antes de começar</h1>
-   <form class="form" id="fm" style="margin-top:18px"><label class="f">Nome completo<input id="iName" autocomplete="name" required value="${esc(st.name)}"></label><label class="f">Cargo ou vaga<input id="iRole" value="${esc(st.role)}"></label><div><button class="pri">Começar</button></div></form></div></section>`);
-   $('#fm').onsubmit=ev=>{ev.preventDefault();st.name=$('#iName').value.trim();st.role=$('#iRole').value.trim();if(!st.name)return;st.step=1;st.t0=Date.now();draw()};return}
-  if(st.step===3){tela(`<section class="band"><div class="wrap" style="max-width:780px"><h1>Respostas registradas</h1><p style="margin:14px 0;font-size:17px;max-width:62ch">Obrigado, ${esc(st.name.split(' ')[0])}. O resultado não aparece aqui de propósito: a devolutiva é feita pessoalmente, com quem pediu o teste. Pode fechar a página.</p></div></section>`);return}
+  if(st.step===0){
+   tela(hero(1,'Seus dados','Confira as informações antes de começar.',true)+
+   `<section class="rsp-body"><div class="wrap"><form class="form" id="fm">
+    <label class="f">Nome completo<input id="iName" autocomplete="name" required value="${esc(st.name)}"></label>
+    <label class="f">Cargo ou vaga<input id="iRole" value="${esc(st.role)}" placeholder="Opcional"></label>
+    <div class="cta-fixo"><div class="wrap"><button type="button" class="sec2" id="bk0">Voltar</button><button class="pri">Continuar</button></div></div></form></div></section>`);
+   $('#bk0').onclick=()=>{st.step=-1;draw()};
+   $('#fm').onsubmit=ev=>{ev.preventDefault();st.name=$('#iName').value.trim();st.role=$('#iRole').value.trim();if(!st.name)return;st.step=1;st.t0=st.t0||Date.now();draw()};return}
+  if(st.step===3){
+   tela(hero(0,'Respostas enviadas','',true).replace(/<span class="rsp-eyebrow">.*?<\/span>/,'')+
+   `<section class="rsp-body"><div class="wrap"><div class="ok-circ" aria-hidden="true">✓</div>
+    <h2 style="font-size:24px">Obrigado, ${esc(st.name.split(' ')[0])}!</h2>
+    <p style="font-size:17px;max-width:52ch">Sua resposta chegou para ${esc(info.empresa)}. O resultado não aparece aqui de propósito: a devolutiva é feita pessoalmente, com quem te convidou.</p>
+    <p class="mut">Pode fechar esta página.</p></div></section>`);return}
   const set=st.step===1?st.nat:st.adp;
-  tela(`<section class="band"><div class="wrap"><div class="steps"><span class="on"></span><span class="on"></span><span class="${st.step===2?'on':''}"></span></div>
-   <p class="mut small" style="margin-bottom:6px">Etapa ${st.step} de 2</p><h1>${st.step===1?'Como eu sou':'Como o ambiente espera que eu seja'}</h1>
-   <p style="margin-top:10px;max-width:62ch">${st.step===1?'Marque todas as palavras que descrevem você de verdade, no seu jeito natural, inclusive os defeitos.':'Agora marque as palavras que descrevem como você sente que precisa ser no trabalho, para atender ao que esperam de você.'}</p>
-   <div class="chips">${ORDER.map(i=>`<button class="chip" data-w="${esc(W[i].w)}" aria-pressed="${set.has(W[i].w)}">${esc(W[i].w)}</button>`).join('')}</div></div></section>
-   <div class="bar"><span id="cnt" class="mut small"></span><div class="acts"><button id="bk">Voltar</button><button class="pri" id="nx"></button></div></div>`);
-  const upd=()=>{const n=set.size;$('#cnt').textContent=n+(n===1?' palavra marcada':' palavras marcadas')+(n<6?', marque pelo menos 6':'');$('#nx').disabled=n<6;$('#nx').textContent=st.step===1?'Próxima etapa':'Enviar respostas'};
+  tela(hero(st.step+1,st.step===1?'Como eu sou':'Como o trabalho pede que eu seja',
+   st.step===1?'Toque em todas as palavras que descrevem você de verdade, no seu jeito natural, inclusive os defeitos.':'Agora toque nas palavras que descrevem como você sente que precisa ser no trabalho.',true)+
+   `<section class="rsp-body"><div class="wrap"><div class="chips">${ORDER.map(i=>`<button class="chip" data-w="${esc(W[i].w)}" aria-pressed="${set.has(W[i].w)}">${esc(W[i].w)}</button>`).join('')}</div></div></section>
+   <div class="cta-fixo"><div class="wrap"><button class="sec2" id="bk">Voltar</button><span class="contador" id="cnt"></span><button class="pri" id="nx"></button></div></div>`);
+  const upd=()=>{const n=set.size;$('#cnt').innerHTML=`<b>${n}</b> ${n<6?'de 6 mín.':'marcadas'}`;$('#nx').disabled=n<6;$('#nx').textContent=st.step===1?'Próxima etapa':'Enviar'};
   $$('.chip').forEach(b=>b.onclick=()=>{const w=b.dataset.w;set.has(w)?set.delete(w):set.add(w);b.setAttribute('aria-pressed',set.has(w));upd()});
   $('#bk').onclick=()=>{st.step--;draw()};
   $('#nx').onclick=async()=>{if(st.step===1){st.step=2;return draw()}
