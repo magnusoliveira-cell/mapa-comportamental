@@ -273,11 +273,18 @@ async function painel(){
 async function usuarios(){
  const us=await ok(sb.rpc('listar_admins'));
  tela(`<section class="band"><div class="wrap" style="max-width:900px"><h1>Usuários</h1>
-  <p class="mut" style="margin:10px 0 20px;max-width:70ch">Quem pode entrar no painel. Todos os usuários veem todas as empresas. O acesso é pelo e-mail: na tela de entrada, a pessoa digita o e-mail e clica em “Receber link por e-mail”.</p>
+  <p class="mut" style="margin:10px 0 20px;max-width:70ch">Quem pode entrar no painel. Todos os usuários veem todas as empresas. Na primeira vez, a pessoa entra pelo link por e-mail; depois pode definir uma senha aqui, em “Minha senha”.</p>
   <div class="lista">${us.map(u=>`<div class="card"><div><b>${esc(u.email)}</b>${u.user_id===sessao.user.id?' <span class="tag">você</span>':''}<div class="small mut">${u.ultimo_acesso?'último acesso '+fmtD(u.ultimo_acesso):'ainda não entrou'}</div></div>${u.user_id===sessao.user.id?'':`<button class="danger" data-rm="${u.user_id}" data-em="${esc(u.email)}">Remover acesso</button>`}</div>`).join('')}</div>
+  <h2 style="margin-top:30px">Minha senha</h2>
+  <p class="small mut" style="margin:0 0 10px;max-width:70ch">Defina uma senha para entrar com e-mail e senha, sem precisar do link por e-mail. O link continua funcionando como alternativa.</p>
+  <form class="form" id="fs"><label class="f">Nova senha<input id="s1" type="password" autocomplete="new-password" minlength="8" required></label>
+   <label class="f">Repita a senha<input id="s2" type="password" autocomplete="new-password" minlength="8" required></label><div><button class="pri">Salvar senha</button></div></form>
   <h2 style="margin-top:30px">Adicionar usuário</h2>
   <form class="form" id="fu"><label class="f">E-mail<input id="ue" type="email" required></label><div><button class="pri">Dar acesso</button></div></form>
  </div></section>`);
+ $('#fs').onsubmit=async ev=>{ev.preventDefault();const a1=$('#s1').value,a2=$('#s2').value;
+  if(a1.length<8)return toast('Use pelo menos 8 caracteres.');if(a1!==a2)return toast('As duas senhas não são iguais.');
+  const {error}=await sb.auth.updateUser({password:a1});if(error)return erro(error);$('#s1').value=$('#s2').value='';toast('Senha salva. Da próxima vez, entre com e-mail e senha.')};
  $('#fu').onsubmit=async ev=>{ev.preventDefault();const em=$('#ue').value.trim();
   try{await ok(sb.rpc('adicionar_admin',{p_email:em}));toast('Acesso liberado para '+em+'. Avise a pessoa para entrar pelo link por e-mail.');usuarios()}catch(x){erro(x)}};
  $$('[data-rm]').forEach(b=>b.onclick=async()=>{if(!confirm('Remover o acesso de '+b.dataset.em+'?'))return;
