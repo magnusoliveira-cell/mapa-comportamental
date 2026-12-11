@@ -43,6 +43,8 @@ async function rota(){
  const h=location.hash.slice(1)||'/';
  const p=h.split('/').filter(Boolean);
  if(p[0]==='t')return teste(p[1]);
+ if(versaoNova){location.reload();return}
+ checaVersao();
  document.body.classList.remove('rsp','rsp-abre');
  if(!sessao){nav.innerHTML='';return login()}
  if(!admin){nav.innerHTML=`<button id="sair">Sair</button>`;nav.querySelector('#sair').onclick=sair;
@@ -61,6 +63,15 @@ async function rota(){
  }catch(e){erro(e);tela(`<section class="band"><div class="wrap"><h1>Algo falhou</h1><p class="mut">${esc(e.message||e)}</p><a class="btn" href="#/">Voltar</a></div></section>`)}
 }
 window.addEventListener('hashchange',rota);
+/* ---------- versão nova publicada: o painel recarrega sozinho na próxima navegação ---------- */
+const meuJs=([...document.scripts].map(x=>x.src).find(x=>/\/assets\/index-/.test(x))||'');
+let versaoNova=false,ultimaChecagem=0;
+async function checaVersao(){
+ if(!meuJs||versaoNova||Date.now()-ultimaChecagem<60000)return;ultimaChecagem=Date.now();
+ try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();
+  const m=t.match(/\/assets\/index-[^"']+\.js/);if(m&&!meuJs.endsWith(m[0]))versaoNova=true}catch(_){}}
+setInterval(checaVersao,5*60000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checaVersao()});
 async function sair(){await sb.auth.signOut();sessao=null;admin=false;location.hash='#/';rota()}
 
 /* ---------- login ---------- */
