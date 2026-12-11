@@ -67,14 +67,20 @@ async function sair(){await sb.auth.signOut();sessao=null;admin=false;location.h
 function login(){
  tela(`<section class="band"><div class="wrap" style="max-width:520px"><h1>Entrar</h1>
   <p class="mut" style="margin:10px 0 18px">Área do consultor. Quem responde o teste não precisa entrar: usa o link recebido.</p>
-  <form class="form" id="fm"><label class="f">E-mail<input id="em" type="email" autocomplete="email" required></label>
-  <label class="f">Senha<input id="pw" type="password" autocomplete="current-password"></label>
+  <form class="form" id="fm" method="post" action="#/"><label class="f">E-mail<input id="em" name="username" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required value="${esc(localStorage.getItem('mc_email')||'')}"></label>
+  <label class="f">Senha<input id="pw" name="password" type="password" autocomplete="current-password"></label>
+  <label class="small mut" style="display:flex;gap:8px;align-items:center;margin-top:-4px"><input type="checkbox" id="ver" style="width:auto"> Mostrar senha</label>
   <div class="acts"><button class="pri" type="submit">Entrar</button><button type="button" id="mag">Receber link por e-mail</button></div>
   <p id="msg" class="small mut" role="status"></p></form></div></section>`);
  const msg=t=>$('#msg').textContent=t;
  $('#fm').onsubmit=async e=>{e.preventDefault();msg('Entrando.');
   const {error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});
-  if(error)msg('E-mail ou senha não conferem. Se ainda não tem senha, use “Receber link por e-mail”.')};
+  if(error)return msg('E-mail ou senha não conferem. Marque “Mostrar senha” para conferir o que digitou. Se esqueceu, entre por “Receber link por e-mail” e defina outra em Usuários → Minha senha.');
+  localStorage.setItem('mc_email',$('#em').value.trim());
+  // pede ao navegador para gravar a senha (Chrome/Edge); Safari e Firefox oferecem sozinhos pelo formulário
+  try{if(window.PasswordCredential)await navigator.credentials.store(new PasswordCredential({id:$('#em').value.trim(),password:$('#pw').value,name:$('#em').value.trim()}))}catch(_){}};
+ $('#ver').onchange=e=>$('#pw').type=e.target.checked?'text':'password';
+ if($('#em').value)$('#pw').focus();
  $('#mag').onclick=async()=>{const email=$('#em').value.trim();if(!email)return msg('Digite o e-mail primeiro.');
   const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
   msg(!error?'Link enviado. Abra o e-mail neste mesmo navegador.'
@@ -278,14 +284,14 @@ async function usuarios(){
   <div class="lista">${us.map(u=>`<div class="card"><div><b>${esc(u.email)}</b>${u.user_id===sessao.user.id?' <span class="tag">você</span>':''}<div class="small mut">${u.ultimo_acesso?'último acesso '+fmtD(u.ultimo_acesso):'ainda não entrou'}</div></div>${u.user_id===sessao.user.id?'':`<button class="danger" data-rm="${u.user_id}" data-em="${esc(u.email)}">Remover acesso</button>`}</div>`).join('')}</div>
   <h2 style="margin-top:30px">Minha senha</h2>
   <p class="small mut" style="margin:0 0 10px;max-width:70ch">Defina uma senha para entrar com e-mail e senha, sem precisar do link por e-mail. O link continua funcionando como alternativa.</p>
-  <form class="form" id="fs"><label class="f">Nova senha<input id="s1" type="password" autocomplete="new-password" minlength="8" required></label>
+  <form class="form" id="fs" method="post" action="#/usuarios"><input type="email" name="username" autocomplete="username" value="${esc(sessao.user.email||'')}" hidden readonly><label class="f">Nova senha<input id="s1" type="password" autocomplete="new-password" minlength="8" required></label>
    <label class="f">Repita a senha<input id="s2" type="password" autocomplete="new-password" minlength="8" required></label><div><button class="pri">Salvar senha</button></div></form>
   <h2 style="margin-top:30px">Adicionar usuário</h2>
   <form class="form" id="fu"><label class="f">E-mail<input id="ue" type="email" required></label><div><button class="pri">Dar acesso</button></div></form>
  </div></section>`);
  $('#fs').onsubmit=async ev=>{ev.preventDefault();const a1=$('#s1').value,a2=$('#s2').value;
   if(a1.length<8)return toast('Use pelo menos 8 caracteres.');if(a1!==a2)return toast('As duas senhas não são iguais.');
-  const {error}=await sb.auth.updateUser({password:a1});if(error)return erro(error);$('#s1').value=$('#s2').value='';toast('Senha salva. Da próxima vez, entre com e-mail e senha.')};
+  const {error}=await sb.auth.updateUser({password:a1});if(error)return erro(error);try{if(window.PasswordCredential)await navigator.credentials.store(new PasswordCredential({id:sessao.user.email,password:a1,name:sessao.user.email}))}catch(_){}localStorage.setItem('mc_email',sessao.user.email||'');$('#s1').value=$('#s2').value='';toast('Senha salva. Da próxima vez, entre com e-mail e senha.')};
  $('#fu').onsubmit=async ev=>{ev.preventDefault();const em=$('#ue').value.trim();
   try{await ok(sb.rpc('adicionar_admin',{p_email:em}));toast('Acesso liberado para '+em+'. Avise a pessoa para entrar pelo link por e-mail.');usuarios()}catch(x){erro(x)}};
  $$('[data-rm]').forEach(b=>b.onclick=async()=>{if(!confirm('Remover o acesso de '+b.dataset.em+'?'))return;
