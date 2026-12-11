@@ -1,16 +1,17 @@
 // Leituras de apoio ao consultor: validação detalhada, momento (energia × exigência),
 // o que o ambiente está pedindo, intensidade de cada fator, guia de entrevista e roteiro de devolutiva.
-import { F, FN, T, W, lvI } from './engine.js';
+import { F, FN, T, W, lvI, FAIXA } from './engine.js';
 
 /* ---------- intensidade de cada fator ---------- */
 const NIV=['Extremamente baixo','Muito baixo','Baixo','Alto','Muito alto','Extremamente alto'];
-export const nivelFator=v=>v<8?0:v<15?1:v<25?2:v<33?3:v<42?4:5;
+// centro em cada fator = média calibrada (limite entre Normal baixo e Normal alto)
+export const nivelFator=(v,f)=>{const t=FAIXA[f];return v<t[0]-5?0:v<t[0]?1:v<t[2]?2:v<t[4]?3:v<t[4]+8?4:5};
 const ESCALA={
  E:['Evita confronto e risco; tende a se omitir em decisões','Cede com facilidade e prefere que outros decidam','Cooperativo, conciliador, cauteloso com riscos','Gosta de desafio, autoconfiante, toma iniciativa','Ousado, competitivo e muito independente','Impositivo; pode atropelar pessoas para chegar ao resultado'],
  I:['Muito reservado; evita exposição e contato social','Discreto e sensível a críticas','Pensativo e sério; escolhe bem quando falar','Comunicativo, otimista e persuasivo','Muito expansivo e idealista; adapta-se rápido','Disperso; pode soar superficial ou inconveniente'],
  P:['Ritmo muito acelerado; pouca paciência e reações fortes','Tenso, rápido, incomoda-se com rotina','Senso de urgência; inquieto e intenso','Calmo e paciente; valoriza estabilidade','Muito estável e constante; prefere o conhecido','Lento para mudar; pode parecer passivo'],
  A:['Ignora regras e organização','Informal; assume riscos e foge de controles','Flexível e casual; convive bem com incerteza','Preciso, atento a detalhes e disciplinado','Muito detalhista; segue regras à risca','Perfeccionista e crítico; pode travar por medo de errar']};
-export const intensidade=p=>F.map(f=>{const n=nivelFator(p[f]);return{f,nome:FN[f],v:p[f],nivel:NIV[n],txt:ESCALA[f][n]}});
+export const intensidade=p=>F.map(f=>{const n=nivelFator(p[f],f);return{f,nome:FN[f],v:p[f],nivel:NIV[n],txt:ESCALA[f][n]}});
 
 /* ---------- o que o ambiente está pedindo ---------- */
 const PEDE={

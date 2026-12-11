@@ -1,14 +1,13 @@
 // Laudo completo: mesma sequência de seções e tipos de gráfico de um laudo DISC tradicional,
 // com textos e visual próprios do Mapa comportamental.
 import { jsPDF } from 'jspdf';
-import { F, FN, LID, T, COMP, TAL, fmtD, fmtT, low, lvI } from './engine.js';
+import { F, FN, LID, T, COMP, TAL, fmtD, fmtT, low, lvI, lvF } from './engine.js';
 import { matchCargo, faixaMatch, NIVEIS, avaliaCHA, itensCHA, AVAL } from './match.js';
 import { alertas, momento, pedidoAmbiente, intensidade, entrevista, devolutiva } from './guia.js';
 
 const RGB={E:[214,58,42],I:[236,160,0],P:[46,150,96],A:[44,98,200]};
 const INK=[24,26,30],MUT=[96,100,108],LINHA=[214,217,222],SOFT=[242,243,246],FAIXA=[31,41,55];
 const AZUL=[37,84,214],VERM=[205,40,40];
-const lvF=p=>p<18.5?'Muito baixo':p<22.4?'Baixo':p<24.7?'Normal baixo':p<28?'Normal alto':p<31?'Alto':'Muito alto';
 const sigla={'Muito baixo':'MB','Baixo':'B','Normal baixo':'NB','Normal alto':'NA','Alto':'A','Muito alto':'MA'};
 
 const INDX=[
@@ -171,12 +170,12 @@ export function montaLaudo(r,d,empresa,cargos=[],cargoAvaliado=null,chaAv=null){
   fonte('normal',11);doc.text(FN[f],x0+4,y0+4);
   const base=y0+50,maxh=40,bw=8;
   F.forEach((g,j)=>{const hh=maxh*Math.min(1,d.p[g]/45);doc.setFillColor(...(g===f?RGB[f]:[214,216,220]));doc.rect(x0+4+j*(bw+2.5),base-hh,bw,hh,'F');
-   fonte(g===f?'bold':'normal',6,g===f?RGB[f]:MUT);doc.text('('+sigla[lvF(d.p[g])]+')',x0+4+j*(bw+2.5)+bw/2,base+4,{align:'center'})});
+   fonte(g===f?'bold':'normal',6,g===f?RGB[f]:MUT);doc.text('('+sigla[lvF(g,d.p[g])]+')',x0+4+j*(bw+2.5)+bw/2,base+4,{align:'center'})});
   doc.setDrawColor(...MUT);doc.setLineWidth(.2);doc.line(x0+2,base,x0+4+4*(bw+2.5),base);
   const tx=x0+52;[['+',pp[f],[50,110,210]],['-',np[f],[120,124,132]],['G',d.p[f],[60,64,72]]].forEach(([s,v,c],i)=>{
    doc.setFillColor(...c);doc.circle(tx,y0+12+i*12,3.6,'F');fonte('bold',s==='G'?6:11,[255,255,255]);doc.text(s==='G'?'GERAL':s,tx,y0+12+i*12+(s==='G'?1:1.6),{align:'center'});
    fonte('normal',13);doc.text(d.soPct&&s!=='G'?'—':v.toFixed(2).replace('.',', ')+'%',tx+6,y0+14+i*12)});
-  fonte('italic',7,MUT);doc.text('('+lvF(d.p[f])+')',tx+6,y0+44)});
+  fonte('italic',7,MUT);doc.text('('+lvF(f,d.p[f])+')',tx+6,y0+44)});
  y+=128;
  quebra(36);const qw=L/4;F.forEach((f,i)=>{const x=M+i*qw;doc.setFillColor(...RGB[f]);doc.rect(x,y,qw-2,2.2,'F');doc.setFillColor(...SOFT);doc.rect(x,y+2.2,qw-2,30,'F');
   fonte('bold',8.5);doc.text(FN[f].toUpperCase(),x+3,y+8);fonte('normal',7.2,MUT);PALAVRAS[f].forEach((w,j)=>doc.text(w.toUpperCase(),x+3,y+13+j*3.8))});y+=40;
@@ -270,7 +269,7 @@ export function montaLaudo(r,d,empresa,cargos=[],cargoAvaliado=null,chaAv=null){
  F.forEach(f=>{fonte('normal',8.4);doc.text(FN[f],cx0-4,y+3,{align:'right'});fonte('bold',8.4);doc.text({E:'D',I:'I',P:'S',A:'C'}[f],cx0-1,y+3);fonte('normal',8.4);
   [pp[f],np[f],d.p[f]].forEach((v,i)=>doc.text(d.soPct&&i<2?'—':v.toFixed(2).replace('.',', ')+'%',cx0+3+i*17,y+3));
   doc.setFillColor(...SOFT);doc.rect(cx0+52,y,50,3.8,'F');doc.setFillColor(...RGB[f]);doc.rect(cx0+52,y,50*Math.min(1,d.p[f]/45),3.8,'F');
-  fonte('normal',8);doc.text('('+sigla[lvF(d.p[f])]+')',cx0+105,y+3);y+=5.4});
+  fonte('normal',8);doc.text('('+sigla[lvF(f,d.p[f])]+')',cx0+105,y+3);y+=5.4});
  y+=8;const mw=52,mh=42;isolado(M+6,y,mw,mh);lideranca(M+6+mw+8,y,mw,mh);atual(M+6+2*(mw+8),y,mw,mh);y+=mh+10;
  mapaTalento(M+6,y,mw,mh,false);const y0=y;par(`${t1.res} ${x1.vant}`,8.6,INK,M+mw+14,L-mw-14);y=Math.max(y,y0+mh)+4;
  fonte('bold',9.5);doc.text('Tomada de decisão: ',M,y+3);fonte('normal',9.5);doc.text(d.dec.txt,M+33,y+3);y+=8;
