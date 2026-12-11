@@ -142,7 +142,7 @@ body.rsp .top{display:none}
 .rsp-hero.abertura .rsp-top{align-items:center}
 .rsp-hero.abertura p{font-size:14.5px;line-height:1.45}
 .rsp-hero.abertura .rsp-meta{margin-top:0}.rsp-hero.abertura .rsp-meta span{font-size:12px;padding:4px 9px}
-.rsp-body.abertura{padding-top:16px}
+.rsp-body.abertura{padding-top:12px}
 .rsp-body.abertura h2{font-size:16px;margin-bottom:10px}
 .rsp-body.abertura .passos{margin-bottom:14px}
 .rsp-body.abertura .passos li{grid-template-columns:28px 1fr;gap:10px;padding-bottom:10px}
@@ -157,6 +157,11 @@ body.rsp .top{display:none}
 .rsp-body.abertura .garantia p{font-size:12.5px;line-height:1.35}
 .rsp-body.abertura .passos li:last-child{padding-bottom:0}
 .rsp-body.abertura .garantia{padding:9px 12px}
+.rsp-hero.abertura{padding-top:clamp(16px,3.2vh,44px);padding-bottom:clamp(18px,3.2vh,44px)}
+body.rsp-abre #app{display:flex;flex-direction:column;min-height:100svh}
+body.rsp-abre .rsp-hero.abertura{flex:1;display:flex;flex-direction:column;justify-content:center}
+body.rsp-abre .rsp-hero.abertura>.wrap{width:100%}
+body.rsp-abre .rsp-body.abertura{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 body.rsp-abre .cta-fixo{padding-top:9px;padding-bottom:calc(9px + env(safe-area-inset-bottom))}
 body.rsp-abre .cta-fixo button.pri{min-height:50px}
 @media(min-width:760px){.cta-fixo{position:static;background:none;border:0;padding:8px 0 0;backdrop-filter:none}.cta-fixo .wrap{justify-content:flex-start}.cta-fixo button.pri{flex:0 0 auto;padding:0 34px}.rsp-body{padding-bottom:50px}.garantias{grid-template-columns:1fr 1fr}}
