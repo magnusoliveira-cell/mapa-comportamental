@@ -109,7 +109,7 @@ export const low=s=>s.charAt(0).toLowerCase()+s.slice(1);
 // Faixas por fator, calibradas com laudos de referência: cada fator tem média própria na população
 // (Executor e Comunicador aparecem mais que Planejador e Analista), então o mesmo percentual
 // pode ser "baixo" num fator e "alto" em outro. Limites: EB|MB|B|NB|NA|A|MA|EA.
-export const FAIXA={E:[16,21.5,25.2,25.6,26,31.3,38],I:[14,20,26.05,26.3,26.55,30.5,40],P:[16,21,23.6,24,24.4,28.7,36],A:[14,17,23.1,23.6,24.1,30,37]};
+export const FAIXA={E:[16,21.5,25.2,25.6,26,31.3,38],I:[14,20,26.05,26.3,26.55,30.5,40],P:[16,21,23.6,24,24.4,28.7,36],A:[14,17,23.4,23.8,24.2,30,37]};
 export const NIVF=['Extremamente baixo','Muito baixo','Baixo','Normal baixo','Normal alto','Alto','Muito alto','Extremamente alto'];
 export const nivelIdx=(f,v)=>{const t=FAIXA[f];let i=0;while(i<7&&v>=t[i])i++;return i};
 export const lvF=(f,v)=>NIVF[nivelIdx(f,v)];
