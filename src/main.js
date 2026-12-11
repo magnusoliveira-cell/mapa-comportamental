@@ -536,7 +536,7 @@ async function teste(token){
    tela(hero(0,'Respostas enviadas','',true).replace(/<span class="rsp-eyebrow">.*?<\/span>/,'')+
    `<section class="rsp-body"><div class="wrap"><div class="ok-circ" aria-hidden="true">✓</div>
     <h2 style="font-size:24px">Obrigado, ${esc(st.name.split(' ')[0])}!</h2>
-    <p style="font-size:17px;max-width:52ch">Sua resposta chegou para ${esc(info.empresa)}. O resultado não aparece aqui de propósito: a devolutiva é feita pessoalmente, com quem te convidou.</p>
+    <p style="font-size:17px;max-width:52ch">Sua resposta foi salva na plataforma. Em breve você terá acesso ao resultado através de quem te convidou.</p>
     <p class="mut">Pode fechar esta página.</p></div></section>`);return}
   const set=st.step===1?st.nat:st.adp;
   tela(hero(st.step+1,st.step===1?'Como eu sou':'Como o trabalho pede que eu seja',
