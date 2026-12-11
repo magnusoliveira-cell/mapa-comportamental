@@ -107,7 +107,7 @@ async function empresa(id,aba){
  let corpo='';
  if(aba==='pessoas'){
   const rows=resps.map(r=>{const R=fromDB(r),d=derive(R,cargos),c=C[r.cargo_id],m=c?matchCargo(d,c):null;
-   return `<tr><td><b>${esc(r.nome)}</b><div class="small mut">${esc(r.cargo_texto||'')}</div></td><td>${c?esc(c.nome):'<span class="mut">sem cargo</span>'}</td><td>${mini(d.p)} <span class="small">${FN[d.ord[0]]}</span></td><td>${m?tagMatch(m.total):'<span class="mut small">—</span>'}</td><td class="n">${fmtD(r.data)}</td><td class="n"><a class="btn" href="#/r/${r.id}">Relatório</a> <a class="btn" href="#/pdi/${r.id}">PDI</a></td></tr>`}).join('');
+   return `<tr class="linha-link" data-href="#/r/${r.id}"><td><a class="nome-link" href="#/r/${r.id}"><b>${esc(r.nome)}</b></a><div class="small mut">${esc(r.cargo_texto||'')}</div></td><td>${c?esc(c.nome):'<span class="mut">sem cargo</span>'}</td><td>${mini(d.p)} <span class="small">${FN[d.ord[0]]}</span></td><td>${m?tagMatch(m.total):'<span class="mut small">—</span>'}</td><td class="n">${fmtD(r.data)}</td><td class="n"><a class="btn" href="#/r/${r.id}">Relatório</a> <a class="btn" href="#/pdi/${r.id}">PDI</a></td></tr>`}).join('');
   corpo=`<div class="tw">${resps.length?`<table class="t"><thead><tr><th>Pessoa</th><th>Cargo avaliado</th><th>Perfil</th><th>Match</th><th>Data</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="mut">Ninguém respondeu ainda. Convide pessoas na aba “Convites”.</p>'}</div>
   <h2 style="margin-top:32px">Importar respostas antigas</h2>
   <p class="small mut" style="max-width:74ch">Cole códigos <code>MC1-</code> do Mapa antigo (um por linha), ou uma lista com percentuais no formato <code>[{"name":"Fulano","role":"Vendas","date":"2026-12-10","pct":{"E":25,"I":30,"P":25,"A":20}}]</code>.</p>
@@ -150,6 +150,7 @@ async function empresa(id,aba){
  tela(topo+`<section class="band"><div class="wrap">${corpo}</div></section>`);
  if($('#trocaE'))$('#trocaE').onchange=ev=>{location.hash='#/e/'+ev.target.value+'/'+aba};
 
+ $$('tr.linha-link').forEach(tr=>tr.onclick=ev=>{if(ev.target.closest('a,button,input,select'))return;location.hash=tr.dataset.href});
  if(aba==='pessoas'&&$('#bImp'))$('#bImp').onclick=async()=>{
   const linhas=$('#imp').value.split(/[\r\n]+/).map(s=>s.trim()).filter(Boolean);const novos=[];let ruins=0;
   for(const t of linhas){
