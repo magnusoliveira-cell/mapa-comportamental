@@ -469,7 +469,7 @@ async function teste(token){
     </ol>
     <div class="garantias">
      <div class="garantia">${ico.alvo}<div><h3>Não existe resposta certa</h3><p>O resultado descreve estilo de trabalho, não capacidade nem caráter. Marque o que é verdade hoje, inclusive os defeitos.</p></div></div>
-     <div class="garantia">${ico.cadeado}<div><h3>Resposta confidencial</h3><p>Os dados são salvos na plataforma e vão apenas para ${esc(info.empresa)}. A resposta é usada para conversa e desenvolvimento, nunca como critério único de avaliação.</p></div></div>
+     <div class="garantia">${ico.cadeado}<div><h3>Resposta confidencial</h3><p>Os dados são salvos na plataforma. A resposta é usada para conversa e desenvolvimento, nunca como critério único de avaliação.</p></div></div>
     </div></div></section>
     <div class="cta-fixo"><div class="wrap"><button class="pri" id="go">Começar o teste</button></div></div>`);
    $('#go').onclick=()=>{st.step=0;draw()};return}
