@@ -165,3 +165,8 @@ body.rsp-abre .rsp-body.abertura{padding-bottom:calc(84px + env(safe-area-inset-
 body.rsp-abre .cta-fixo{padding-top:9px;padding-bottom:calc(9px + env(safe-area-inset-bottom))}
 body.rsp-abre .cta-fixo button.pri{min-height:50px}
 @media(min-width:760px){.cta-fixo{position:static;background:none;border:0;padding:8px 0 0;backdrop-filter:none}.cta-fixo .wrap{justify-content:flex-start}.cta-fixo button.pri{flex:0 0 auto;padding:0 34px}.rsp-body{padding-bottom:50px}.garantias{grid-template-columns:1fr 1fr}}
+
+.cha-box{margin-top:24px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}
+.cha-box select{min-width:12em}
+ol.roteiro{margin:8px 0 0;padding-left:1.3em;display:grid;gap:9px;font-size:14px}
+ol.roteiro li::marker{font-weight:700;color:var(--A)}

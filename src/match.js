@@ -21,6 +21,19 @@ export function matchCargo(d,cargo){
  const faltaEssencial=itens.filter(x=>x.peso===2&&!x.ok).length;
  return{total,disc,comp,itens,faltaEssencial}}
 
+// ---------- CHA: conhecimentos e habilidades do cargo (atitudes vêm do teste) ----------
+export const AVAL={0:'Não avaliado',1:'Não atende',2:'Atende parcialmente',3:'Atende'};
+export const itensCHA=c=>[...(c?.conhecimentos||[]).map(x=>({...x,tipo:'C',k:'C:'+x.nome})),...(c?.habilidades||[]).map(x=>({...x,tipo:'H',k:'H:'+x.nome}))];
+// linhas de texto -> itens; "*" no início marca como essencial
+export const lerLista=txt=>String(txt||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>l.startsWith('*')?{nome:l.slice(1).trim(),peso:2}:{nome:l,peso:1}).filter(x=>x.nome);
+export const listaTexto=arr=>(arr||[]).map(x=>(x.peso===2?'* ':'')+x.nome).join('\n');
+// av = {"C:nome": 0..3}; m = matchCargo(d,cargo)
+export function avaliaCHA(cargo,av,m){
+ av=av||{};const its=itensCHA(cargo).map(x=>({...x,nv:+av[x.k]||0}));
+ const pct=t=>{const l=its.filter(x=>x.tipo===t&&x.nv>0);if(!l.length)return null;const pw=l.reduce((s,x)=>s+(x.peso||1),0);return cl(l.reduce((s,x)=>s+(x.peso||1)*(x.nv-1)/2,0)/pw*100)};
+ const C=pct('C'),H=pct('H'),A=m?m.total:null,vals=[C,H,A].filter(v=>v!==null);
+ return{its,C,H,A,geral:vals.length?cl(vals.reduce((s,v)=>s+v,0)/vals.length):null,pendentes:its.filter(x=>!x.nv).length}}
+
 export const faixaMatch=v=>v>=80?'Match alto':v>=65?'Match bom':v>=50?'Match parcial':'Match baixo';
 
 // sugere o perfil DISC ideal a partir das competências escolhidas
@@ -73,7 +86,7 @@ const ACOES={
 const somaDias=(n)=>{const d=new Date();d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
 
 // gera o PDI inicial: lacunas do cargo + ponto de atenção + força a alavancar
-export function gerarPDI(r,d,cargo){
+export function gerarPDI(r,d,cargo,av){
  const [f1,f2]=d.ord,t1=T[f1];
  const itens=[];
  if(cargo){
@@ -84,6 +97,14 @@ export function gerarPDI(r,d,cargo){
    meta:`Chegar ao nível ${NIVEIS[g.nivel||2][0].toLowerCase()} em ${g.nome.toLowerCase()}`,
    acoes:(ACOES[g.nome]||['Definir com o gestor uma ação prática para esta competência']).slice(),
    prazo:somaDias(i<2?60:90),responsavel:'',indicador:'',status:'Não iniciado'}));
+ }
+ if(cargo){
+  const ch=avaliaCHA(cargo,av).its.filter(x=>x.nv===1||x.nv===2).sort((a,b)=>(b.peso-a.peso)||(a.nv-b.nv)).slice(0,3);
+  ch.forEach(x=>{const con=x.tipo==='C';itens.push({tema:x.nome,tipo:con?'Conhecimento do cargo':'Habilidade técnica',
+   situacao:`${AVAL[x.nv]} ao que o cargo pede${x.peso===2?' (essencial)':''}.`,
+   meta:con?`Dominar ${x.nome} no nível que o cargo exige`:`Executar ${x.nome} com autonomia e padrão de qualidade`,
+   acoes:con?['Definir com o gestor o conteúdo mínimo e uma fonte de estudo (curso, material, especialista interno)','Aplicar o conteúdo numa entrega real e apresentar o resultado']:['Acompanhar alguém experiente executando e depois executar com supervisão','Praticar em situações reais com checklist e feedback a cada entrega'],
+   prazo:somaDias(x.peso===2?60:90),responsavel:'',indicador:'',status:'Não iniciado'})});
  }
  itens.push({tema:t1.a[0],tipo:'Ponto de atenção do perfil',
   situacao:`Tendência natural do perfil ${FN[f1]}. ${t1.sombra}`,

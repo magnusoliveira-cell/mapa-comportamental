@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { F, FN, LID, T, W, ORDER, IND, MODOS, esc, lvI, today, fmtD, fmtT, low, derive, decisao, percentuais, decodifica } from './engine.js';
-import { CATALOGO, NIVEIS, PESOS, STATUS, matchCargo, faixaMatch, perfilSugerido, gerarPDI } from './match.js';
+import { CATALOGO, NIVEIS, PESOS, STATUS, matchCargo, faixaMatch, perfilSugerido, gerarPDI, AVAL, itensCHA, lerLista, listaTexto, avaliaCHA } from './match.js';
+import { alertas, momento, pedidoAmbiente, intensidade, entrevista, devolutiva } from './guia.js';
 import { montaPDF, limpaNome } from './pdf.js';
 import { montaPDFdoPDI } from './pdfPdi.js';
 import { montaLaudo } from './pdfLaudo.js';
@@ -185,7 +186,7 @@ async function empresa(id,aba){
 /* ---------- editor de cargo ---------- */
 async function cargoEditor(eid,cid){
  const [e,resps]=await Promise.all([ok(db.empresa(eid)),ok(db.respostas(eid))]);
- const c=cid==='novo'?{nome:'',descricao:'',e:25,i:25,p:25,a:25,competencias:[]}:await ok(sb.from('cargos').select('*').eq('id',cid).single());
+ const c=cid==='novo'?{nome:'',descricao:'',e:25,i:25,p:25,a:25,competencias:[],conhecimentos:[],habilidades:[]}:await ok(sb.from('cargos').select('*').eq('id',cid).single());
  const sel=Object.fromEntries((c.competencias||[]).map(x=>[x.tipo+':'+x.nome,x]));
  const grupos=[...new Set(CATALOGO.map(x=>x.grupo))];
  tela(`<section class="band"><div class="wrap" style="max-width:980px"><p class="small mut" style="margin:0 0 6px"><a href="#/e/${eid}/cargos">${esc(e.nome)} · Cargos</a></p>
@@ -198,6 +199,12 @@ async function cargoEditor(eid,cid){
      ${CATALOGO.filter(x=>x.grupo===g).map(x=>{const k=x.tipo+':'+x.nome,s=sel[k];return `<tr data-k="${esc(k)}"><td><input type="checkbox" aria-label="${esc(x.nome)}" ${s?'checked':''}></td><td><b>${esc(x.nome)}</b>${x.ds?`<div class="small mut">${esc(x.ds)}</div>`:''}</td>
       <td><select class="nv">${Object.entries(NIVEIS).map(([n,[t]])=>`<option value="${n}" ${(s?.nivel||2)==n?'selected':''}>${t}</option>`).join('')}</select></td>
       <td><select class="ps">${Object.entries(PESOS).map(([n,t])=>`<option value="${n}" ${(s?.peso||1)==n?'selected':''}>${t}</option>`).join('')}</select></td></tr>`}).join('')}</tbody></table></div>`).join('')}
+   </div>
+   <div><h2>Conhecimentos e habilidades técnicas</h2>
+    <p class="small mut" style="max-width:76ch">No modelo CHA, o teste mede as <b>Atitudes</b>. Conhecimentos (formação, cursos, domínio de temas) e Habilidades técnicas (o que a pessoa sabe fazer na prática) você avalia na entrevista e registra no relatório de cada pessoa. Um item por linha; comece com <b>*</b> para marcar como essencial.</p>
+    <div class="form" style="max-width:none;grid-template-columns:1fr 1fr;margin-top:10px">
+     <label class="f">Conhecimentos<textarea id="chC" rows="5" placeholder="* Legislação trabalhista&#10;Excel intermediário&#10;Gestão de estoque">${esc(listaTexto(c.conhecimentos))}</textarea></label>
+     <label class="f">Habilidades técnicas<textarea id="chH" rows="5" placeholder="* Negociação com fornecedores&#10;Montagem de escala&#10;Uso do sistema de PDV">${esc(listaTexto(c.habilidades))}</textarea></label></div>
    </div>
    <div><h2>Perfil comportamental ideal</h2>
     <p class="small mut" style="max-width:76ch">Distribuição esperada entre os quatro fatores. A soma é ajustada para 100% ao salvar.</p>
@@ -219,7 +226,7 @@ async function cargoEditor(eid,cid){
   const ps=resps.filter(r=>ids.includes(r.id)).map(r=>percentuais(fromDB(r)));const m={};F.forEach(f=>m[f]=ps.reduce((s,p)=>s+p[f],0)/ps.length);pôr(m)};
  $('#fc').onsubmit=async ev=>{ev.preventDefault();
   const v={};F.forEach(f=>v[f]=Math.max(0,+$('#d'+f).value||0));const s=F.reduce((a,f)=>a+v[f],0)||1;
-  const row={empresa_id:eid,nome:$('#nm').value.trim(),descricao:$('#ds').value.trim(),competencias:lerReqs()};F.forEach(f=>row[f.toLowerCase()]=Math.round(v[f]/s*1000)/10);
+  const row={empresa_id:eid,nome:$('#nm').value.trim(),descricao:$('#ds').value.trim(),competencias:lerReqs(),conhecimentos:lerLista($('#chC').value),habilidades:lerLista($('#chH').value)};F.forEach(f=>row[f.toLowerCase()]=Math.round(v[f]/s*1000)/10);
   try{cid==='novo'?await ok(sb.from('cargos').insert(row)):await ok(sb.from('cargos').update(row).eq('id',cid));toast('Cargo salvo.');location.hash='#/e/'+eid+'/cargos'}catch(x){erro(x)}};
  if($('#del'))$('#del').onclick=async()=>{if(!confirm('Excluir o cargo '+c.nome+'? As avaliações ficam, só perdem a ligação com o cargo.'))return;
   try{await ok(sb.from('cargos').delete().eq('id',cid));toast('Cargo excluído.');location.hash='#/e/'+eid+'/cargos'}catch(x){erro(x)}};
@@ -322,6 +329,8 @@ async function relatorio(rid){
  const modo=ui.modo,pro=modo!=='pes',pes=modo!=='pro',hib=modo==='hib';
  const cAlvo=cargos.find(c=>c.id===(ui.cargoSel?.[rid]??row.cargo_id));
  const m=cAlvo?matchCargo(d,cAlvo):null;
+ const al=alertas(r,d),graves=al.filter(x=>x.grave),mo=momento(d.ind),pe=pedidoAmbiente(d),ent=entrevista(r,d,m),dev=devolutiva(r,d);
+ const chaAv=(row.cha||{})[cAlvo?.id]||{},cha=cAlvo&&itensCHA(cAlvo).length?avaliaCHA(cAlvo,chaAv,m):null;
  const ranking=cargos.map(c=>[c,matchCargo(d,c)]).sort((a,b)=>b[1].total-a[1].total);
  const maxF=Math.max(...F.map(f=>Math.max(p[f],d.q[f])))*1.05, maxC=Math.max(...d.comp.map(c=>c[1]));
  const limD=d.pp?Math.max(55,Math.max(...F.map(f=>Math.max(d.pp[f],d.np[f])))*1.2):100;
@@ -334,8 +343,8 @@ async function relatorio(rid){
    <div><p class="mut small" style="margin-bottom:6px">${esc(r.name)}${r.role?', '+esc(r.role):''}, ${fmtD(r.date)}</p><h1>${FN[f1]} com traço ${FN[f2]}</h1></div>${modos}</div>
   <p class="mut small" style="margin:0">${MODOS[modo][1]}</p>
   <div class="stack4" role="img" aria-label="Distribuição dos quatro fatores">${d.ord.map(f=>`<div style="flex-grow:${p[f]};background:var(--${f});color:${f==='I'?'#111214':'#fff'}"><b>${p[f].toFixed(1)}%</b><span>${FN[f]}</span></div>`).join('')}</div>
-  <div class="tags"><span class="tag">Código ${d.code}</span><span class="tag">Decisão: ${d.dec.txt.toLowerCase()}</span>${d.soPct?'<span class="tag">Importado, só percentuais</span>':`<span class="tag">Tempo ${fmtT(r.secs)}</span><span class="tag">${d.val.length?'Validade: verificar':'Teste consistente'}</span>`}${m?tagMatch(m.total):''}</div>
-  ${d.val.length?`<p class="small" style="margin:0"><b>Atenção na leitura:</b> ${d.val.join('; ')}.</p>`:''}
+  <div class="tags"><span class="tag">Código ${d.code}</span><span class="tag">Decisão: ${d.dec.txt.toLowerCase()}</span>${d.soPct?'<span class="tag">Importado, só percentuais</span>':`<span class="tag">Tempo ${fmtT(r.secs)}</span><span class="tag">${graves.length?'Validade: verificar':'Teste consistente'}</span>`}${m?tagMatch(m.total):''}</div>
+  ${graves.length?`<p class="small" style="margin:0"><b>Atenção na leitura:</b> ${graves.map(x=>x.txt).join(' ')}</p>`:''}
   <div class="grid2"><div><p>${modo==='pes'?t1.pes:t1.res}</p>${hib?`<p>${t1.pes}</p>`:''}</div>
    <div><p><b>${FN[f2]} como segundo traço.</b> ${t2.res.split('. ')[0]}.</p><p><b>Fator mais baixo: ${FN[lo]}.</b> ${T[lo].low}</p></div></div>
  </div></section>
@@ -351,6 +360,11 @@ async function relatorio(rid){
    </div><div>${m.itens.length?`<div class="legend"><span><b class="sq" style="background:var(--A)"></b>Pessoa</span><span><b class="sq" style="background:var(--ink);width:3px"></b>Exigido</span></div>
     ${m.itens.sort((a,b)=>(b.peso-a.peso)||(b.gap-a.gap)).map(x=>rowBar(x.nome+(x.peso===2?' *':''),x.v,100,x.ok?'var(--ok)':'var(--bad)',x.ok?'atende':'falta '+x.gap,x.alvo)).join('')}
     <p class="small mut">* essencial. A escala de competência compara a pessoa consigo mesma; trate a lacuna como pergunta para a entrevista.</p>`:''}</div></div>`:'<p class="mut" style="margin-top:12px">Escolha um cargo para ver o match.</p>'}
+  ${cha?`<div class="cha-box"><h3 style="margin:0 0 4px">CHA do cargo: conhecimentos, habilidades e atitudes</h3>
+   <p class="small mut" style="margin:0 0 12px">Atitudes vêm do teste (match acima). Conhecimentos e habilidades técnicas você avalia na entrevista; a escolha fica salva.</p>
+   <div class="grid2"><div>${rowBar('Conhecimentos',cha.C??0,100,'var(--I)',cha.C===null?'não avaliado':cha.C+'%')}${rowBar('Habilidades técnicas',cha.H??0,100,'var(--P)',cha.H===null?'não avaliado':cha.H+'%')}${rowBar('Atitudes (teste)',cha.A,100,'var(--A)',cha.A+'%')}
+    <p style="margin-top:10px"><b>CHA geral: ${cha.geral}%</b>${cha.pendentes?` <span class="small mut">· ${cha.pendentes} ${cha.pendentes===1?'item ainda não avaliado':'itens ainda não avaliados'}</span>`:''}</p></div>
+   <div class="tw"><table class="t"><tbody>${cha.its.map(x=>`<tr><td><span class="tag">${x.tipo==='C'?'Conhecimento':'Habilidade'}</span></td><td><b>${esc(x.nome)}</b>${x.peso===2?' *':''}</td><td><select class="chaSel" data-k="${esc(x.k)}" aria-label="Avaliação de ${esc(x.nome)}">${Object.entries(AVAL).map(([v,t])=>`<option value="${v}" ${x.nv==v?'selected':''}>${t}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table><p class="small mut">* essencial</p></div></div></div>`:cAlvo?`<p class="small mut" style="margin-top:14px">Este cargo ainda não tem conhecimentos e habilidades técnicas cadastrados. <a href="#/e/${e.id}/cargo/${cAlvo.id}">Cadastrar no cargo</a> para ver o CHA completo.</p>`:''}
   ${ranking.length?`<h3 style="margin-top:24px">Todos os cargos da ${esc(e.nome)}</h3>${ranking.map(([c,x])=>rowBar(c.nome,x.total,100,'var(--A)',x.total+'%')).join('')}`:''}
   <div class="acts noprint" style="margin-top:18px"><a class="btn pri" href="#/pdi/${rid}">${pdis.length?'Abrir o PDI':'Montar PDI'}</a></div>
  </div></section>
@@ -378,6 +392,22 @@ async function relatorio(rid){
   <div><h2>Competências</h2><div class="legend">${F.map(f=>`<span><b class="sq" style="background:var(--${f})"></b>${FN[f]}</span>`).join('')}</div>${d.comp.map(([n,v,f])=>rowBar(n,v,maxC,`var(--${f})`,String(v))).join('')}</div>
   <div><h2>Áreas de talento</h2>${d.tal.map(([n,v])=>rowBar(n,v,100,'var(--ink)',v+'%')).join('')}<ul class="l small" style="margin-top:12px">${d.tal.slice(0,3).map(([n,v,ds])=>`<li><b>${n}, ${v}%.</b> ${ds}</li>`).join('')}</ul></div>
  </div></section>
+ ${d.soPct?'':`<section class="band sec"><div class="wrap"><h2>Leitura do momento</h2>
+  <div class="grid2"><div>
+   ${mo?`<div class="card" style="display:block"><h3>${mo.tit}</h3><p class="small mut" style="margin:4px 0 8px">Energia ${mo.ener} (${mo.nivelE.toLowerCase()}) · Exigência do ambiente ${mo.exig} (${mo.nivelX.toLowerCase()})</p><p class="small" style="margin:0">${mo.txt}</p></div>`:''}
+   <h3 style="margin-top:18px">O que o ambiente está pedindo</h3>
+   ${pe.length?`<ul class="l small">${pe.map(x=>`<li><b>${x.nome}</b> (${x.forca}): ${x.txt}.</li>`).join('')}</ul>`:'<p class="small mut">O ambiente pede praticamente o mesmo jeito natural da pessoa.</p>'}
+  </div><div>
+   <h3>Intensidade de cada fator</h3>
+   <div class="tw"><table class="t"><tbody>${intensidade(p).map(x=>`<tr><td><b class="sq" style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--${x.f});margin-right:6px"></b><b>${x.nome}</b><div class="small mut">${x.v.toFixed(1)}% · ${x.nivel.toLowerCase()}</div></td><td class="small">${x.txt}</td></tr>`).join('')}</tbody></table></div>
+  </div></div>
+  <h3 style="margin-top:22px">Validação detalhada</h3>
+  ${al.length?`<ul class="l small">${al.map(x=>`<li>${x.grave?'<b>Verificar:</b> ':''}${x.txt}</li>`).join('')}</ul>`:'<p class="small">Teste feito de forma consistente: nenhum sinal de manipulação ou de resposta apressada.</p>'}
+ </div></section>`}
+ ${pro?`<section class="band sec"><div class="wrap grid2">
+  <div><h2>Guia de entrevista</h2>${ent.map(b=>`<h3 style="margin-top:14px">${b.tit}</h3><p class="small mut" style="margin:2px 0 6px">${b.nota}</p><ul class="l small">${b.pergs.map(q=>`<li>${esc(q)}</li>`).join('')}</ul>`).join('')}</div>
+  <div><h2>Roteiro de devolutiva</h2><ol class="roteiro">${dev.map(x=>`<li><b>${x.tit}.</b> ${x.txt}</li>`).join('')}</ol></div>
+ </div></section>`:''}
  <section class="band sec noprint"><div class="wrap"><h2>PDF e ações</h2>${modos}
   <div class="acts" style="margin-top:14px"><button class="pri" id="bLaudo">Gerar laudo completo</button><button id="bPdf">PDF resumido ${MODOS[modo][0].toLowerCase()}</button><button id="bCopy">Copiar resumo</button><button id="bMov">Mover para outra empresa</button><button class="danger" id="bDel">Excluir relatório</button></div>
  </div></section>
@@ -385,10 +415,12 @@ async function relatorio(rid){
 
  $$('[data-modo]').forEach(b=>b.onclick=()=>{ui.modo=b.dataset.modo;relatorio(rid)});
  $('#cSel').onchange=ev=>{ui.cargoSel={...(ui.cargoSel||{}),[rid]:ev.target.value||null};relatorio(rid)};
- $('#bLaudo').onclick=()=>{try{montaLaudo(r,d,e.nome,cargos,cargos.find(c=>c.id===row.cargo_id)||cAlvo||null).save('Laudo comportamental '+limpaNome(r.name)+'.pdf')}catch(x){erro(x)}};
+ $('#bLaudo').onclick=()=>{try{(()=>{const cl=cargos.find(c=>c.id===row.cargo_id)||cAlvo||null;return montaLaudo(r,d,e.nome,cargos,cl,cl?(row.cha||{})[cl.id]:null)})().save('Laudo comportamental '+limpaNome(r.name)+'.pdf')}catch(x){erro(x)}};
  $('#bPdf').onclick=()=>{try{montaPDF(r,d,modo,e.nome).save('Mapa comportamental '+limpaNome(r.name)+' '+MODOS[modo][0]+'.pdf')}catch(x){erro(x)}};
  $('#bCopy').onclick=()=>navigator.clipboard.writeText(`${r.name}: ${FN[f1]} com traço ${FN[f2]} (${d.code})\n`+F.map(f=>`${FN[f]} ${p[f].toFixed(1)}%`).join(', ')+(m?`\nMatch com ${cAlvo.nome}: ${m.total}%`:'')+`\nPontos fortes: ${t1.f.join('; ')}\nAtenção: ${t1.a.join('; ')}`).then(()=>toast('Resumo copiado.'));
  $('#bMov').onclick=()=>moverAvaliacao(row);
+ $$('.chaSel').forEach(sel=>sel.onchange=async()=>{const novo={...(row.cha||{})};novo[cAlvo.id]={...(novo[cAlvo.id]||{}),[sel.dataset.k]:+sel.value};
+  try{await ok(sb.from('respostas').update({cha:novo}).eq('id',rid));toast('Avaliação salva.');relatorio(rid)}catch(x){erro(x)}});
  $('#bDel').onclick=async()=>{if(!confirm(`Excluir o relatório de ${r.name}? O PDI ligado a ele também será apagado. Não tem volta.`))return;
   try{await ok(sb.from('respostas').delete().eq('id',rid));toast('Relatório excluído.');location.hash='#/e/'+e.id+'/pessoas'}catch(x){erro(x)}};
 }
@@ -405,7 +437,7 @@ async function pdi(rid){
    <p style="margin:12px 0">O Plano de Desenvolvimento Individual é montado a partir das lacunas entre ${esc(r.name.split(' ')[0])} e o cargo escolhido, mais o principal ponto de atenção e a principal força do perfil. Depois você edita tudo.</p>
    <label class="f" style="max-width:26em">Cargo de referência<select id="pc"><option value="">Sem cargo, só o perfil</option>${cargos.map(c=>`<option value="${c.id}" ${cargo&&c.id===cargo.id?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></label>
    <div class="acts" style="margin-top:16px"><button class="pri" id="ger">Gerar PDI</button></div></div></section>`);
-  $('#ger').onclick=async()=>{const c=cargos.find(x=>x.id===$('#pc').value)||null;const g=gerarPDI(r,d,c);
+  $('#ger').onclick=async()=>{const c=cargos.find(x=>x.id===$('#pc').value)||null;const g=gerarPDI(r,d,c,c?(row.cha||{})[c.id]:null);
    try{await ok(sb.from('pdis').insert({resposta_id:rid,cargo_id:c?.id||null,...g}));pdi(rid)}catch(x){erro(x)}};
   return}
  const cargo=cargos.find(c=>c.id===P.cargo_id);
@@ -435,7 +467,7 @@ async function pdi(rid){
  const liga=()=>$$('[data-rm]').forEach(b=>b.onclick=()=>{b.closest('.pdi-item').remove()});liga();
  $('#pdf').onclick=()=>{try{const v=ler();montaPDFdoPDI({...P,...v},r,d,e.nome,cargo).save('PDI '+limpaNome(r.name)+'.pdf')}catch(x){erro(x)}};
  $('#refaz').onclick=async()=>{if(!confirm('Gerar o PDI de novo a partir dos dados? As edições atuais serão substituídas.'))return;
-  const g=gerarPDI(r,d,cargo||null);try{await ok(sb.from('pdis').update({...g,atualizado_em:new Date().toISOString()}).eq('id',P.id));pdi(rid)}catch(x){erro(x)}};
+  const g=gerarPDI(r,d,cargo||null,cargo?(row.cha||{})[cargo.id]:null);try{await ok(sb.from('pdis').update({...g,atualizado_em:new Date().toISOString()}).eq('id',P.id));pdi(rid)}catch(x){erro(x)}};
  $('#delp').onclick=async()=>{if(!confirm('Excluir este PDI?'))return;try{await ok(sb.from('pdis').delete().eq('id',P.id));toast('PDI excluído.');location.hash='#/r/'+rid}catch(x){erro(x)}};
 }
 

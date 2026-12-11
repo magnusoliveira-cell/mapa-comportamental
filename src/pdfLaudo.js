@@ -2,7 +2,8 @@
 // com textos e visual próprios do Mapa comportamental.
 import { jsPDF } from 'jspdf';
 import { F, FN, LID, T, COMP, TAL, fmtD, fmtT, low, lvI } from './engine.js';
-import { matchCargo, faixaMatch, NIVEIS } from './match.js';
+import { matchCargo, faixaMatch, NIVEIS, avaliaCHA, itensCHA, AVAL } from './match.js';
+import { alertas, momento, pedidoAmbiente, intensidade, entrevista, devolutiva } from './guia.js';
 
 const RGB={E:[214,58,42],I:[236,160,0],P:[46,150,96],A:[44,98,200]};
 const INK=[24,26,30],MUT=[96,100,108],LINHA=[214,217,222],SOFT=[242,243,246],FAIXA=[31,41,55];
@@ -61,7 +62,7 @@ A:{apr:'Aprende estudando a fundo, com fontes confiáveis e lógica clara. Quer 
 const DEF_COMP={'Foco em resultado':'Orientação para metas e entregas concretas.','Dominância':'Predisposição a assumir o comando das situações.','Independência':'Capacidade e necessidade de autonomia.','Proatividade':'Agir antes de ser pedido e antecipar problemas.','Dinamismo':'Energia e ritmo para muitas frentes.','Multitarefas':'Conduzir várias tarefas ao mesmo tempo.','Extroversão':'Expansividade e facilidade de se expor.','Sociabilidade':'Busca por convivência e relacionamento.','Persuasão':'Capacidade de convencer e influenciar.','Entusiasmo':'Energia emocional e animação com o trabalho.','Empatia':'Compreender o que o outro sente e precisa.','Escuta ativa':'Ouvir com atenção antes de responder.','Paciência':'Manter a calma diante de demora e pressão.','Constância':'Manter ritmo e qualidade ao longo do tempo.','Tolerância':'Aceitar estilos e ritmos diferentes.','Condescendência':'Ponderar a opinião alheia e ceder quando vale.','Organização':'Ordem, método e planejamento.','Detalhismo':'Atenção minuciosa a fatos e detalhes.','Rigor':'Exigência com padrão e qualidade.','Perfil técnico':'Aptidão para temas técnicos e especializados.','Concentração':'Foco sustentado em tarefas que exigem atenção.'};
 const FUNC_TAL={'Comando':'Gestão, direção, coordenação de operações','Negociação':'Vendas complexas, compras, parcerias','Gestão de equipe':'Liderança de times, supervisão, coordenação','Venda consultiva':'Consultoria, vendas técnicas, projetos sob medida','Prospecção e abertura':'Pré-vendas, novos negócios, expansão','Atendimento e relacionamento':'Pós-venda, sucesso do cliente, atendimento','Treinamento':'Educação corporativa, onboarding, suporte','Operação e processos':'Administrativo, logística, expedição','Análise e controle':'Finanças, controladoria, dados, qualidade','Projetos e qualidade':'Gestão de projetos, engenharia, implantação'};
 
-export function montaLaudo(r,d,empresa,cargos=[],cargoAvaliado=null){
+export function montaLaudo(r,d,empresa,cargos=[],cargoAvaliado=null,chaAv=null){
  const doc=new jsPDF({unit:'mm',format:'a4'});
  const M=18,L=210-2*M,FIM=274;
  let y=M;
@@ -74,6 +75,7 @@ export function montaLaudo(r,d,empresa,cargos=[],cargoAvaliado=null){
  const legenda=(x,yy,its)=>{its.forEach(([cor,t,forma],i)=>{const yy2=yy+i*5;doc.setFillColor(...cor);forma==='q'?doc.rect(x,yy2-1.8,3.2,3.2,'F'):doc.circle(x+1.6,yy2,1.6,'F');fonte('normal',7.6,MUT);doc.text(t,x+5,yy2+1)})};
  const [f1,f2]=d.ord, t1=T[f1], t2=T[f2], x1=X[f1], x2=X[f2];
  const nome=r.name, pn=nome.split(' ')[0];
+ const AL=alertas(r,d),GR=AL.filter(x=>x.grave);
 
  /* ---------- gráficos ---------- */
  function linhas(x,yy,w,h,titulo,rot,series,lim=25){
@@ -134,7 +136,7 @@ export function montaLaudo(r,d,empresa,cargos=[],cargoAvaliado=null){
  y+=30;
  fonte('bold',9,MUT);doc.text('PROCESSADO EM:',M,y);fonte('normal',9);doc.text(fmtD(r.date)+(r.secs?'   ·   tempo de resposta '+fmtT(r.secs):''),M+30,y);y+=6;
  fonte('bold',9,MUT);doc.text('VALIDAÇÃO DO TESTE:',M,y);y+=4.5;
- par(d.soPct?'Perfil importado a partir de percentuais de um relatório anterior.':d.val.length?'Verificar na leitura: '+d.val.join('; ')+'.':'O teste indica ter sido respondido de forma consistente.',9);
+ par(d.soPct?'Perfil importado a partir de percentuais de um relatório anterior.':GR.length?'Verificar na leitura: '+GR.map(x=>x.txt).join(' '):'O teste indica ter sido respondido de forma consistente.',9);
  y+=6;doc.setDrawColor(...LINHA);doc.line(M,y,M+L,y);y+=6;
  fonte('italic',10,MUT);par('“Conhecer o próprio estilo é o primeiro passo para escolher quando usá-lo e quando moderá-lo.”',10,MUT);
  y=258;fonte('normal',7.6,MUT);doc.text(doc.splitTextToSize('Instrumento de apoio baseado nos quatro fatores do modelo DISC (Dominância, Influência, Estabilidade e Conformidade), aqui chamados de Executor, Comunicador, Planejador e Analista. Serve para orientar conversa, desenvolvimento e escolha de função, nunca como critério único de decisão e nunca como diagnóstico de qualquer natureza.',L),M,y);
@@ -249,6 +251,10 @@ export function montaLaudo(r,d,empresa,cargos=[],cargoAvaliado=null){
     doc.setDrawColor(...INK);doc.setLineWidth(.5);doc.line(x0+bw*it.alvo/100,y,x0+bw*it.alvo/100,y+5.2);
     fonte('normal',7.8);doc.text(it.ok?'atende':'falta '+it.gap,M+L,y+3.4,{align:'right'});y+=6.6});
     par('* essencial. A barra é a pessoa e o traço vertical é o nível exigido ('+Object.values(NIVEIS).map(n=>n[0].toLowerCase()+' '+n[1]).join(', ')+').',7.8,MUT)}
+   if(itensCHA(cargoAvaliado).length){const ch=avaliaCHA(cargoAvaliado,chaAv,m);y+=3;sub('CHA do cargo');
+    par(`Conhecimentos: ${ch.C===null?'não avaliado':ch.C+'%'}   |   Habilidades técnicas: ${ch.H===null?'não avaliado':ch.H+'%'}   |   Atitudes (teste): ${ch.A}%   |   CHA geral: ${ch.geral}%`,9);
+    ch.its.forEach(x=>{quebra(6);fonte('normal',8.4);doc.text((x.tipo==='C'?'Conhecimento: ':'Habilidade: ')+(x.peso===2?'* ':'')+x.nome,M,y+3.4);fonte(x.nv===3?'bold':'normal',8.2,x.nv===1?VERM:x.nv===3?RGB.P:MUT);doc.text(AVAL[x.nv],M+L,y+3.4,{align:'right'});y+=5.6});
+    par('Conhecimentos e habilidades são avaliados pelo consultor na entrevista; atitudes vêm do teste.',7.8,MUT)}
    y+=6}
   sub('Todos os cargos'+(empresa?' da '+empresa:''));
   cargos.map(c=>[c,matchCargo(d,c)]).sort((a,b)=>b[1].total-a[1].total).forEach(([c,m])=>{quebra(7);fonte('normal',8.6);doc.text(c.nome,M,y+3.4);
@@ -259,7 +265,7 @@ export function montaLaudo(r,d,empresa,cargos=[],cargoAvaliado=null){
  nova();faixa('Resumo');
  fonte('bold',10);doc.text('Perfil: '+d.code,M,y+3);y+=7;
  if(d.ind){const it=INDX.filter(i=>!['tr','enp'].includes(i[2])).map(([sg,,k])=>sg+': '+d.ind[k]+' ('+lvI(d.ind[k])+')');it.splice(6,0,'TR: '+fmtT(r.secs));it.push('ENP: '+Math.max(0,enp)+' ('+lvI(Math.max(0,enp))+')');par(it.join('  |  '),8.6)}
- y+=2;doc.setDrawColor(...INK);doc.setLineWidth(.3);doc.rect(M,y,L,8);fonte('bold',8.6);doc.text('Validação do teste: ',M+2,y+5.3);fonte('normal',8.6);doc.text(d.soPct?'perfil importado.':d.val.length?'verificar ('+d.val[0]+').':'teste respondido de forma consistente.',M+31,y+5.3);y+=13;
+ y+=2;doc.setDrawColor(...INK);doc.setLineWidth(.3);doc.rect(M,y,L,8);fonte('bold',8.6);doc.text('Validação do teste: ',M+2,y+5.3);fonte('normal',8.6);doc.text(d.soPct?'perfil importado.':GR.length?'verificar (ver Leitura do momento).':'teste respondido de forma consistente.',M+31,y+5.3);y+=13;
  fonte('bold',8);const cx0=M+28;['Perfil +','Perfil -','Geral','Gráfico do perfil geral'].forEach((t,i)=>doc.text(t,cx0+i*17,y));y+=4;
  F.forEach(f=>{fonte('normal',8.4);doc.text(FN[f],cx0-4,y+3,{align:'right'});fonte('bold',8.4);doc.text({E:'D',I:'I',P:'S',A:'C'}[f],cx0-1,y+3);fonte('normal',8.4);
   [pp[f],np[f],d.p[f]].forEach((v,i)=>doc.text(d.soPct&&i<2?'—':v.toFixed(2).replace('.',', ')+'%',cx0+3+i*17,y+3));
@@ -268,6 +274,27 @@ export function montaLaudo(r,d,empresa,cargos=[],cargoAvaliado=null){
  y+=8;const mw=52,mh=42;isolado(M+6,y,mw,mh);lideranca(M+6+mw+8,y,mw,mh);atual(M+6+2*(mw+8),y,mw,mh);y+=mh+10;
  mapaTalento(M+6,y,mw,mh,false);const y0=y;par(`${t1.res} ${x1.vant}`,8.6,INK,M+mw+14,L-mw-14);y=Math.max(y,y0+mh)+4;
  fonte('bold',9.5);doc.text('Tomada de decisão: ',M,y+3);fonte('normal',9.5);doc.text(d.dec.txt,M+33,y+3);y+=8;
+
+ /* ---------- 10b. leitura do momento ---------- */
+ if(!d.soPct){nova();faixa('Leitura do momento');
+  const mo=momento(d.ind),pe=pedidoAmbiente(d);
+  if(mo){sub(mo.tit);par(`Energia ${mo.ener} (${mo.nivelE.toLowerCase()}) e exigência do ambiente ${mo.exig} (${mo.nivelX.toLowerCase()}). ${mo.txt}`,9.2);y+=3}
+  sub('O que o ambiente está pedindo');
+  if(pe.length)pe.forEach(x=>par(`${x.nome} (${x.forca}): ${x.txt}.`,9));else par('O ambiente pede praticamente o mesmo jeito natural da pessoa.',9);
+  y+=3;sub('Intensidade de cada fator');
+  intensidade(d.p).forEach(x=>{quebra(10);doc.setFillColor(...RGB[x.f]);doc.rect(M,y+.6,3,3,'F');fonte('bold',9);doc.text(`${x.nome} ${x.v.toFixed(1)}%`,M+5,y+3.2);fonte('normal',8.2,MUT);doc.text(x.nivel,M+5,y+7.2);
+   const ls=doc.splitTextToSize(x.txt,L-55);fonte('normal',9);doc.text(ls,M+55,y+3.2);y+=Math.max(10,ls.length*4+3)});
+  y+=3;sub('Validação detalhada');
+  if(AL.length)AL.forEach(x=>par((x.grave?'Verificar: ':'• ')+x.txt,8.8,x.grave?VERM:INK));else par('Teste feito de forma consistente: nenhum sinal de manipulação ou de resposta apressada.',9);
+ }
+
+ /* ---------- 10c. entrevista e devolutiva ---------- */
+ {nova();faixa('Guia de entrevista');
+  const m=cargoAvaliado?matchCargo(d,cargoAvaliado):null;
+  entrevista(r,d,m).forEach(b=>{sub(b.tit);par(b.nota,8.4,MUT);b.pergs.forEach(q=>par('•  '+q,9.2,INK,M+3,L-3));y+=2});
+  if(y>150)nova();else y+=4;faixa('Roteiro de devolutiva');
+  devolutiva(r,d).forEach((x,i)=>{quebra(14);fonte('bold',9.4);doc.text((i+1)+'. '+x.tit,M,y+3);y+=4.6;par(x.txt,9,INK,M+5,L-5);y+=1.2});
+ }
 
  /* ---------- 11. dicionários ---------- */
  nova();faixa('Dicionário de competências');
