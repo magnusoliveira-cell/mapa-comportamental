@@ -50,7 +50,7 @@ export function perfilSugerido(reqs){
  return p}
 
 // ações de desenvolvimento por competência ou área
-const ACOES={
+export const ACOES={
  'Foco em resultado':['Definir com o gestor 3 metas mensuráveis para o trimestre e revisar o placar toda semana','Encerrar cada reunião com responsável e prazo para cada decisão'],
  'Dominância':['Conduzir uma reunião ou projeto pequeno do início ao fim, com autonomia para decidir','Praticar posicionamento: levar uma recomendação própria, e não só opções, para cada problema'],
  'Independência':['Assumir uma entrega sem acompanhamento diário, com um único ponto de checagem combinado','Montar o próprio plano da semana antes de receber prioridades'],

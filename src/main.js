@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { F, FN, LID, T, W, ORDER, IND, MODOS, esc, lvI, today, fmtD, fmtT, low, derive, decisao, percentuais, decodifica } from './engine.js';
-import { CATALOGO, NIVEIS, PESOS, STATUS, matchCargo, faixaMatch, perfilSugerido, gerarPDI, AVAL, itensCHA, lerLista, listaTexto, avaliaCHA } from './match.js';
+import { F, FN, LID, T, W, ORDER, IND, MODOS, esc, lvI, today, fmtD, fmtT, low, derive, decisao, percentuais, decodifica, alvoCargo } from './engine.js';
+import { CATALOGO, NIVEIS, PESOS, STATUS, matchCargo, faixaMatch, perfilSugerido, gerarPDI, AVAL, ACOES, itensCHA, lerLista, listaTexto, avaliaCHA } from './match.js';
 import { alertas, momento, pedidoAmbiente, intensidade, entrevista, devolutiva } from './guia.js';
 import { montaPDF, limpaNome } from './pdf.js';
 import { montaPDFdoPDI } from './pdfPdi.js';
@@ -17,7 +17,7 @@ function toast(t){const d=document.createElement('div');d.className='toast';d.ro
 const erro=(e)=>{console.error(e);toast('Não deu certo: '+(e?.message||e))};
 const tela=html=>{app.innerHTML=html;window.scrollTo(0,0)};
 const linkTeste=tok=>location.origin+location.pathname+'#/t/'+tok;
-const fromDB=r=>({id:r.id,name:r.nome,role:r.cargo_texto,date:r.data,secs:r.secs,nat:r.nat||[],adp:r.adp||[],pct:r.pct||null,email:r.email||'',cargo_id:r.cargo_id,empresa_id:r.empresa_id});
+const fromDB=r=>({id:r.id,name:r.nome,role:r.cargo_texto,date:r.data,secs:r.secs,nat:r.nat||[],adp:r.adp||[],pct:r.pct||null,email:r.email||'',cargo_id:r.cargo_id,empresa_id:r.empresa_id,cha:r.cha||{}});
 
 /* ---------- peças de gráfico ---------- */
 const rowBar=(lb,v,max,col,rb,mark)=>`<div class="row"><div class="lb">${esc(lb)}</div><div class="trk"><i style="width:${Math.min(100,v/max*100)}%;background:${col}"></i>${mark!=null?`<em style="left:${Math.min(100,mark/max*100)}%" title="Exigido"></em>`:''}</div><div class="lv">${rb}</div></div>`;
@@ -173,6 +173,7 @@ async function empresa(id,aba){
  tela(topo+`<section class="band"><div class="wrap">${corpo}</div></section>`);
  if($('#trocaE'))$('#trocaE').onchange=ev=>{location.hash='#/e/'+ev.target.value+'/'+aba};
 
+ $$('td.adq').forEach(td=>{td.onclick=()=>lacunas(td.dataset.r,td.dataset.c);td.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();lacunas(td.dataset.r,td.dataset.c)}}});
  $$('tr.linha-link').forEach(tr=>tr.onclick=ev=>{if(ev.target.closest('a,button,input,select'))return;location.hash=tr.dataset.href});
  if(aba==='pessoas'&&$('#bImp'))$('#bImp').onclick=async()=>{
   const linhas=$('#imp').value.split(/[\r\n]+/).map(s=>s.trim()).filter(Boolean);const novos=[];let ruins=0;
@@ -257,17 +258,45 @@ async function cargoEditor(eid,cid){
 }
 
 /* ---------- adequação: pessoas x cargos ---------- */
+let adeqDados=null;
+// painel de lacunas: o que a pessoa precisa desenvolver para um cargo específico
+const TRAZ={E:'iniciativa, decisão e senso de urgência',I:'comunicação, influência e relacionamento',P:'paciência, constância e escuta',A:'organização, rigor e atenção a detalhes'};
+function lacunas(rid,cid){
+ if(!adeqDados)return;const r=adeqDados.rs.find(x=>x.id===rid),c=adeqDados.cargos.find(x=>x.id===cid);if(!r||!c)return;
+ const d=derive(r,adeqDados.cargos),m=matchCargo(d,c),alvo=alvoCargo(c),nome=r.name.split(' ')[0];
+ const perfil=F.map(f=>({f,v:d.p[f],a:alvo[f],dif:alvo[f]-d.p[f]})).filter(x=>Math.abs(x.dif)>=4).sort((x,y)=>Math.abs(y.dif)-Math.abs(x.dif));
+ const falta=m.itens.filter(x=>!x.ok).sort((a,b)=>(b.peso-a.peso)||(b.gap-a.gap)),atende=m.itens.filter(x=>x.ok);
+ const av=(r.cha||{})[c.id]||{},cha=itensCHA(c).length?avaliaCHA(c,av,m):null;
+ const chaBaixo=cha?cha.its.filter(x=>x.nv===1||x.nv===2).sort((a,b)=>(b.peso-a.peso)||(a.nv-b.nv)):[];
+ const dlg=document.createElement('dialog');dlg.className='lac';
+ dlg.innerHTML=`<form method="dialog"><button class="lac-x" aria-label="Fechar">✕</button></form>
+  <p class="small mut" style="margin:0">${esc(r.name)} · ${esc(c.nome)}</p>
+  <h2 style="margin:4px 0 2px">${m.total}% <span class="mut" style="font-size:.6em;font-weight:500">${faixaMatch(m.total)}</span></h2>
+  ${rowBar('Perfil comportamental',m.disc,100,'var(--A)',m.disc+'%')}${m.comp!==null?rowBar('Competências',m.comp,100,'var(--A)',m.comp+'%'):''}
+  <h3>Competências a desenvolver</h3>
+  ${!m.itens.length?'<p class="small mut">Este cargo ainda não tem competências cadastradas.</p>':falta.length?`<ul class="lac-l">${falta.map(x=>`<li><b>${esc(x.nome)}</b>${x.peso===2?' <span class="tag">essencial</span>':''}<div class="small mut">Hoje ${x.v}, o cargo pede ${NIVEIS[x.nivel||2][0].toLowerCase()} (${x.alvo}): faltam ${x.gap} pontos.</div>${(ACOES[x.nome]||[]).slice(0,2).map(a=>`<div class="small">→ ${esc(a)}</div>`).join('')}</li>`).join('')}</ul>`:'<p class="small">Atende todas as competências exigidas.</p>'}
+  ${atende.length?`<p class="small mut">Já atende: ${atende.map(x=>esc(x.nome)).join(', ')}.</p>`:''}
+  <h3>Ajuste de perfil</h3>
+  ${perfil.length?`<ul class="lac-l">${perfil.map(x=>`<li><b>${x.dif>0?'Mais':'Menos'} ${FN[x.f]}</b> <span class="small mut">(${x.v.toFixed(0)}%, o cargo pede ${x.a}%)</span><div class="small">${x.dif>0?`O cargo pede mais ${TRAZ[x.f]} do que é natural para ${esc(nome)}. Vai exigir esforço consciente e acompanhamento.`:`${esc(nome)} tem mais ${FN[x.f]} do que o cargo pede. Atenção a: ${esc(low(T[x.f].a[0]))}.`}</div></li>`).join('')}</ul>`:'<p class="small">O perfil está próximo do ideal do cargo, sem diferença relevante em nenhum fator.</p>'}
+  ${cha?`<h3>Conhecimentos e habilidades</h3>${chaBaixo.length?`<ul class="lac-l">${chaBaixo.map(x=>`<li><b>${esc(x.nome)}</b>${x.peso===2?' <span class="tag">essencial</span>':''} <span class="small mut">· ${AVAL[x.nv].toLowerCase()}</span></li>`).join('')}</ul>`:''}${cha.pendentes?`<p class="small mut">${cha.pendentes} de ${cha.its.length} ${cha.its.length===1?'item ainda não avaliado':'itens ainda não avaliados'}. Avalie na entrevista, pelo relatório.</p>`:chaBaixo.length?'':'<p class="small">Atende os conhecimentos e habilidades avaliados.</p>'}`:''}
+  <div class="acts" style="margin-top:18px"><button class="pri" data-ir="pdi">Montar PDI para este cargo</button><button data-ir="rel">Abrir relatório com este cargo</button></div>`;
+ document.body.append(dlg);dlg.showModal();
+ dlg.onclose=()=>dlg.remove();
+ dlg.onclick=ev=>{if(ev.target===dlg)dlg.close()};
+ dlg.querySelectorAll('[data-ir]').forEach(b=>b.onclick=()=>{ui.cargoSel={...(ui.cargoSel||{}),[rid]:cid};ui.pdiCargo={...(ui.pdiCargo||{}),[rid]:cid};dlg.close();location.hash=b.dataset.ir==='pdi'?'#/pdi/'+rid:'#/r/'+rid});
+}
 function adequacao(rs,cargos){
  if(!cargos.length)return '<p class="mut">Cadastre cargos na aba “Cargos” para ver a adequação.</p>';
  if(!rs.length)return '<p class="mut">A adequação aparece quando houver avaliações.</p>';
  const M=rs.map(r=>{const d=derive(r,cargos);return{r,d,m:cargos.map(c=>matchCargo(d,c))}});
+ adeqDados={rs,cargos};
  const cor=v=>v>=80?'var(--ok)':v>=65?'color-mix(in srgb,var(--ok) 55%,var(--bg))':v>=50?'var(--band)':'color-mix(in srgb,var(--bad) 35%,var(--bg))';
  const txt=v=>v>=80?'#fff':'inherit';
- return `<p class="mut" style="max-width:78ch">Cada célula é o match da pessoa com o cargo: 60% competências exigidas e 40% perfil comportamental ideal. O contorno marca o melhor cargo de cada pessoa e o cargo em que ela foi avaliada aparece com •.</p>
+ return `<p class="mut" style="max-width:78ch">Cada célula é o match da pessoa com o cargo: 60% competências exigidas e 40% perfil comportamental ideal. O contorno marca o melhor cargo de cada pessoa e o cargo em que ela foi avaliada aparece com •. <b>Clique numa célula</b> para ver o que a pessoa precisa desenvolver para aquele cargo.</p>
  <div class="legend" style="margin:12px 0"><span><b class="sq" style="background:var(--ok)"></b>80% ou mais</span><span><b class="sq" style="background:color-mix(in srgb,var(--ok) 55%,var(--bg))"></b>65 a 79%</span><span><b class="sq" style="background:var(--band)"></b>50 a 64%</span><span><b class="sq" style="background:color-mix(in srgb,var(--bad) 35%,var(--bg))"></b>abaixo de 50%</span></div>
  <div class="tw"><table class="t"><thead><tr><th>Pessoa</th>${cargos.map(c=>`<th style="text-align:center;min-width:7em">${esc(c.nome)}</th>`).join('')}<th>Melhor cargo</th></tr></thead><tbody>
  ${M.map(({r,d,m})=>{const mx=Math.max(...m.map(x=>x.total));const bi=m.findIndex(x=>x.total===mx);
-  return `<tr><td><a href="#/r/${r.id}"><b>${esc(r.name)}</b></a><div class="small mut">${FN[d.ord[0]]} · ${FN[d.ord[1]]}</div></td>${m.map((x,i)=>`<td style="text-align:center;background:${cor(x.total)};color:${txt(x.total)};${i===bi?'outline:2px solid var(--ink);outline-offset:-2px;':''}font-variant-numeric:tabular-nums">${x.total}%${cargos[i].id===r.cargo_id?' •':''}${x.faltaEssencial?`<div class="small" style="opacity:.8">${x.faltaEssencial} essencial abaixo</div>`:''}</td>`).join('')}<td><b>${esc(cargos[bi].nome)}</b></td></tr>`}).join('')}
+  return `<tr><td><a href="#/r/${r.id}"><b>${esc(r.name)}</b></a><div class="small mut">${FN[d.ord[0]]} · ${FN[d.ord[1]]}</div></td>${m.map((x,i)=>`<td class="adq" role="button" tabindex="0" data-r="${esc(r.id)}" data-c="${esc(cargos[i].id)}" title="Ver o que ${esc(r.name.split(' ')[0])} precisa desenvolver para ${esc(cargos[i].nome)}" style="text-align:center;background:${cor(x.total)};color:${txt(x.total)};${i===bi?'outline:2px solid var(--ink);outline-offset:-2px;':''}font-variant-numeric:tabular-nums">${x.total}%${cargos[i].id===r.cargo_id?' •':''}${x.faltaEssencial?`<div class="small" style="opacity:.8">${x.faltaEssencial} essencial abaixo</div>`:''}</td>`).join('')}<td><b>${esc(cargos[bi].nome)}</b></td></tr>`}).join('')}
  </tbody></table></div>
  <h2 style="margin-top:32px">Melhores pessoas por cargo</h2>
  <div class="cards">${cargos.map((c,i)=>{const top=M.map(x=>[x.r,x.m[i].total]).sort((a,b)=>b[1]-a[1]).slice(0,3);
@@ -463,7 +492,7 @@ async function pdi(rid){
  const r=fromDB(row),d=derive(r,cargos);
  let P=lista[0]||null;
  if(!P){
-  const cargo=cargos.find(c=>c.id===row.cargo_id);
+  const cargo=cargos.find(c=>c.id===(ui.pdiCargo?.[rid]??row.cargo_id));
   tela(`<section class="band"><div class="wrap" style="max-width:760px"><p class="small mut" style="margin:0 0 6px"><a href="#/r/${rid}">Relatório de ${esc(r.name)}</a></p><h1>Montar PDI</h1>
    <p style="margin:12px 0">O Plano de Desenvolvimento Individual é montado a partir das lacunas entre ${esc(r.name.split(' ')[0])} e o cargo escolhido, mais o principal ponto de atenção e a principal força do perfil. Depois você edita tudo.</p>
    <label class="f" style="max-width:26em">Cargo de referência<select id="pc"><option value="">Sem cargo, só o perfil</option>${cargos.map(c=>`<option value="${c.id}" ${cargo&&c.id===cargo.id?'selected':''}>${esc(c.nome)}</option>`).join('')}</select></label>
