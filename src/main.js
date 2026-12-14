@@ -49,7 +49,7 @@ async function rota(){
  const h=location.hash.slice(1)||'/';
  const p=h.split('/').filter(Boolean);
  if(p[0]==='t')return teste(p[1]);
- if(versaoNova){location.reload();return}
+ if(versaoNova&&sessionStorage.getItem('mc_rel')!==versaoNova){sessionStorage.setItem('mc_rel',versaoNova);location.reload();return}
  checaVersao();
  document.body.classList.remove('rsp','rsp-abre');
  if(!sessao){nav.innerHTML='';return login()}
@@ -75,7 +75,12 @@ let versaoNova=false,ultimaChecagem=0;
 async function checaVersao(){
  if(!meuJs||versaoNova||Date.now()-ultimaChecagem<60000)return;ultimaChecagem=Date.now();
  try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();
-  const m=t.match(/\/assets\/index-[^"']+\.js/);if(m&&!meuJs.endsWith(m[0]))versaoNova=true}catch(_){}}
+  const m=t.match(/\/assets\/index-[^"']+\.js/);if(m&&!meuJs.endsWith(m[0])){
+   // só tenta uma vez por versão, para nunca entrar em ciclo de recarga
+   if(sessionStorage.getItem('mc_rel')===m[0])return;versaoNova=m[0];
+   // fora do teste e do PDI (onde há edição em andamento), atualiza na hora
+   if(!/^#\/(t|pdi)\//.test(location.hash)){sessionStorage.setItem('mc_rel',m[0]);location.reload()}}}catch(_){}}
+{const v=document.getElementById('versao');if(v)v.textContent='Versão de '+(typeof __BUILD__!=='undefined'?__BUILD__:'desenvolvimento')}
 setInterval(checaVersao,5*60000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checaVersao()});
 async function sair(){await sb.auth.signOut();sessao=null;admin=false;location.hash='#/';rota()}
