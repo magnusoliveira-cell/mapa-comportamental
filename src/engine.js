@@ -155,7 +155,7 @@ export function derive(r,cargos=[]){
  // Quem quer mudar muito de si e marca muitos pontos negativos tem moral baixa.
  const ind={exig:cl(diff*3),ener:cl(eP-diff*1.2),aprov:cl(inter/M*100),moral:cl(((inter/N)*.6+(n.pos/N)*.4-.35)/.5*100),posit:cl((n.pos/N-.6)/.4*100),flex:cl(100-amp*3.5),ampl:cl(amp*4),auto:cl(eP*.5+(p.E+p.A-40)*2+25),incit:cl((p.I*1.3+p.E*.7-20)*2.5)};
  const pp={},np={};F.forEach(f=>{pp[f]=n.pos?n.pf[f]/n.pos*100:0;np[f]=n.neg?n.nf[f]/n.neg*100:0});
- return fim(p,{q,ind,pp,np,N,M,val:validity(r,N,n.neg)})}
+ return fim(p,{q,ind,pp,np,cnt:{pf:n.pf,nf:n.nf,pos:n.pos,neg:n.neg},N,M,val:validity(r,N,n.neg)})}
 
 // código MC1 (vindo do artifact antigo): as palavras em dois números
 const deb64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));

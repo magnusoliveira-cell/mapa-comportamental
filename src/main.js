@@ -23,7 +23,13 @@ const fromDB=r=>({id:r.id,name:r.nome,role:r.cargo_texto,date:r.data,secs:r.secs
 const rowBar=(lb,v,max,col,rb,mark)=>`<div class="row"><div class="lb">${esc(lb)}</div><div class="trk"><i style="width:${Math.min(100,v/max*100)}%;background:${col}"></i>${mark!=null?`<em style="left:${Math.min(100,mark/max*100)}%" title="Exigido"></em>`:''}</div><div class="lv">${rb}</div></div>`;
 function rowDumb(lb,a,b,f,max){const x=v=>v/max*100,l=Math.min(x(a),x(b)),w=Math.abs(x(a)-x(b)),d=b-a;
  return `<div class="row"><div class="lb">${esc(lb)}</div><div class="db"><u style="left:${l}%;width:${w}%;background:var(--${f})"></u><s style="left:${x(a)}%;background:var(--${f})"></s><s class="ex" style="left:${x(b)}%;border-color:var(--${f})"></s></div><div class="lv">${Math.abs(d)<.05?'igual':(d>0?'+':'')+d.toFixed(1)+' p.p.'}</div></div>`}
-const rowDiv=(lb,a,b,f,lim)=>`<div class="row"><div class="lb">${esc(lb)}</div><div class="dv"><i class="neg" style="right:50%;width:${b/lim*50}%;background:var(--${f})"></i><i style="left:50%;width:${a/lim*50}%;background:var(--${f})"></i></div><div class="lv">${Math.round(b)}% / ${Math.round(a)}%</div></div>`;
+const rowDiv=(lb,a,b,f,lim,ca,cb)=>`<div class="row"><div class="lb">${esc(lb)}</div><div class="dv"><i class="neg" style="right:50%;width:${b/lim*50}%;background-color:var(--${f})"></i><i style="left:50%;width:${a/lim*50}%;background-color:var(--${f})"></i></div><div class="lv"><span class="mut">${Math.round(b)}%${cb!=null?` <small>(${cb})</small>`:''}</span> · ${Math.round(a)}%${ca!=null?` <small>(${ca})</small>`:''}</div></div>`;
+// gráfico de forças e excessos: cabeçalho, barras com contagem de palavras e leitura da amostra
+const forcas=(d,lim)=>{const c=d.cnt;const pl=n=>n+(n===1?' palavra':' palavras');
+ const cab=`<div class="row dv-cab"><div class="lb"></div><div class="dv-tit"><span>← Melhoria</span><span>Fortes →</span></div><div class="lv small mut">melhoria · fortes</div></div>`;
+ const linhas=d.ord.map(f=>rowDiv(FN[f],d.pp[f],d.np[f],f,lim,c?c.pf[f]:null,c?c.nf[f]:null)).join('');
+ const nota=c?`<p class="small mut" style="margin-top:10px">Cada lado soma 100%. O número entre parênteses é a quantidade de palavras: ${pl(c.pos)} positivas e ${pl(c.neg)} ${c.neg===1?'negativa':'negativas'} marcadas na etapa 1.${c.neg<3?` <b>Poucas palavras negativas: o lado de melhoria tem pouco peso${c.neg?`, e ${c.neg===1?'uma única palavra já vira 100%':'cada uma vale '+Math.round(100/c.neg)+'%'}`:''}.</b>`:''}</p>`:'';
+ return cab+linhas+nota};
 const rowBul=(lb,v)=>`<div class="row"><div class="lb">${esc(lb)}</div><div class="bl"><u></u><i style="width:${v}%"></i></div><div class="lv"><span class="num">${v}</span> ${esc(lvI(v).toLowerCase())}</div></div>`;
 const mini=p=>`<span class="mini" aria-hidden="true">${[...F].sort((x,y)=>p[y]-p[x]).map(f=>`<i style="flex-grow:${p[f]};background:var(--${f})"></i>`).join('')}</span>`;
 const tagMatch=v=>`<span class="tag ${v>=65?'ok':v<50?'bad':''}">${v}% · ${faixaMatch(v).toLowerCase()}</span>`;
@@ -402,7 +408,7 @@ async function relatorio(rid){
  </div></section>
  <section class="band sec"><div class="wrap grid2">
   <div><h2>${pro?'Indicadores':'Como você está agora'}</h2>${inds.map(([k,n])=>rowBul(n,d.ind[k])).join('')}<p class="small mut" style="margin-top:10px">A faixa mais escura no meio da barra é o intervalo normal.</p></div>
-  <div><h2>Forças e excessos</h2><div class="legend"><span><b class="sq"></b>Pontos fortes</span><span><b class="sq hx"></b>Pontos de melhoria</span></div>${d.ord.map(f=>rowDiv(FN[f],d.pp[f],d.np[f],f,limD)).join('')}</div>
+  <div class="forcas"><h2>Forças e excessos</h2><p class="small mut" style="margin:0 0 12px">De que perfil vêm as palavras que a pessoa marcou sobre si mesma: à direita as qualidades, à esquerda os pontos de melhoria.</p>${forcas(d,limD)}</div>
  </div></section>`}
 
  <section class="band sec"><div class="wrap grid2">

@@ -57,14 +57,14 @@ export function montaPDF(r,d,modo,empresa){
   doc.setFillColor(225,227,232);doc.rect(x0+bw*.4,y+.6,bw*.2,4,'F');
   doc.setFillColor(...INK);doc.rect(x0,y+1.8,bw*v/100,1.6,'F');
   fonte('normal',7.6,INK);doc.text(v+', '+lvI(v).toLowerCase(),M+L,y+3.6,{align:'right'});y+=6.6};
- const diverg=(lb,pos,neg,f,lim)=>{quebra(6.6);rot(lb,3.4);
+ const diverg=(lb,pos,neg,f,lim,cp,cn)=>{quebra(6.6);rot(lb,3.4);
   const x0=M+LBW,bw=L-LBW-dirW,meio=x0+bw/2;
   doc.setFillColor(...SOFT);doc.rect(x0,y+.8,bw,3.8,'F');
   doc.setFillColor(...RGB[f]);doc.rect(meio,y+.8,bw/2*Math.min(1,pos/lim),3.8,'F');
   doc.setFillColor(RGB[f][0]*.45+150,RGB[f][1]*.45+150,RGB[f][2]*.45+150);
   const wn=bw/2*Math.min(1,neg/lim);doc.rect(meio-wn,y+.8,wn,3.8,'F');
   doc.setDrawColor(...INK);doc.setLineWidth(.3);doc.line(meio,y+.2,meio,y+5.2);
-  fonte('normal',7.6,INK);doc.text(Math.round(neg)+'% / '+Math.round(pos)+'%',M+L,y+3.4,{align:'right'});y+=6.6};
+  fonte('normal',7.6,INK);doc.text(Math.round(neg)+'%'+(cn!=null?' ('+cn+')':'')+' / '+Math.round(pos)+'%'+(cp!=null?' ('+cp+')':''),M+L,y+3.4,{align:'right'});y+=6.6};
 
  /* capa */
  fonte('normal',11,MUT);doc.text('Mapa comportamental'+(empresa?'  ·  '+empresa:''),M,y+4);y+=9;
@@ -106,8 +106,9 @@ export function montaPDF(r,d,modo,empresa){
   doc.addPage();y=M;
   h2('Forças e excessos');
   const limD=Math.max(55,Math.max(...F.map(f=>Math.max(d.pp[f],d.np[f])))*1.2);
-  fonte('normal',7.6,MUT);doc.text('À esquerda, pontos de melhoria. À direita, pontos fortes.',M,y+3);y+=6;
-  d.ord.forEach(f=>diverg(FN[f],d.pp[f],d.np[f],f,limD));
+  fonte('normal',7.6,MUT);doc.text('À esquerda, pontos de melhoria. À direita, pontos fortes. Cada lado soma 100%; entre parênteses, o número de palavras.',M,y+3);y+=6;
+  d.ord.forEach(f=>diverg(FN[f],d.pp[f],d.np[f],f,limD,d.cnt?.pf[f],d.cnt?.nf[f]));
+  if(d.cnt&&d.cnt.neg<3)par('Poucas palavras negativas marcadas ('+d.cnt.neg+'): o lado de melhoria tem pouco peso nesta leitura.',8,MUT);
  } else { doc.addPage();y=M }
  if(pes){h3('A sombra do ponto forte');par(t1.sombra);par(t2.sombra)}
 

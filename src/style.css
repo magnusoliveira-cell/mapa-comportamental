@@ -199,3 +199,10 @@ tr.linha-link{cursor:pointer}
 tr.linha-link:hover td{background:var(--soft)}
 a.nome-link{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 a.nome-link:hover{text-decoration-color:currentColor}
+
+.dv-cab{margin-bottom:2px}.dv-tit{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.lv small{font-size:.85em;opacity:.8}
+.forcas .row{--rb:9.5em;--lb:8.5em}
+@media(max-width:520px){.forcas .row{--rb:7.6em;--lb:6.6em;gap:8px}.forcas .lv{font-size:12px}}
+.dv-tit span{white-space:nowrap}
+@media(max-width:520px){.dv-tit{font-size:10.5px;gap:4px}}

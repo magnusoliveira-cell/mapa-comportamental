@@ -52,7 +52,7 @@ export function alertas(r,d){
  if(p[a]>=45)out.push({grave:false,txt:`${FN[a]} muito acentuado: confira se as características desse fator aparecem de fato.`});
  if(p[d.ord[3]]<=5)out.push({grave:false,txt:`${FN[d.ord[3]]} quase ausente: confira na entrevista se a pessoa realmente evita as situações típicas desse fator.`});
  if(d.ind&&d.ind.ener<20)out.push({grave:false,txt:'Energia muito baixa: a pessoa identificou poucas características em si. Pode ser cansaço, estresse ou pouca prática em se descrever.'});
- if(d.np)F.filter(f=>d.np[f]>55).forEach(f=>out.push({grave:false,txt:`Mais da metade dos pontos de melhoria está em ${FN[f]}: a própria pessoa percebe dificuldade nessa área, bom tema para desenvolvimento.`}));
+ if(d.np&&(!d.cnt||d.cnt.neg>=3))F.filter(f=>d.np[f]>55).forEach(f=>out.push({grave:false,txt:`Mais da metade dos pontos de melhoria está em ${FN[f]}: a própria pessoa percebe dificuldade nessa área, bom tema para desenvolvimento.`}));
  return out}
 
 /* ---------- guia de entrevista ---------- */
