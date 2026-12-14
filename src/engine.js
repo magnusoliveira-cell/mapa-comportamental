@@ -118,7 +118,7 @@ export const lvF=(f,v)=>NIVF[nivelIdx(f,v)];
 // Velocidade: Executor (acelera) contra Planejador (freia).
 export function decisao(p){
  const rac=(p.A+p.E)-(p.I+p.P), vel=p.E-p.P;
- const nr=rac>=17?'Extremamente racional':rac>=7?'Muito racional':rac>=-3.25?'Racional':rac>=-12?'Emocional':rac>=-22?'Muito emocional':'Extremamente emocional';
+ const nr=rac>=17?'Extremamente racional':rac>=6.6?'Muito racional':rac>=-3.25?'Racional':rac>=-12?'Emocional':rac>=-22?'Muito emocional':'Extremamente emocional';
  const nv=vel>=11.5?'Muito rápido':vel>=2.2?'Rápido':vel>=-2.05?'Velocidade normal':vel>=-8?'Comedido':'Muito comedido';
  return{rac,vel,nr,nv,txt:nr+', '+nv.toLowerCase()}}
 
