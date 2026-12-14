@@ -214,3 +214,20 @@ dialog.lac::backdrop{background:rgba(0,0,0,.55)}dialog.lac h3{margin:20px 0 8px;
 .lac-l{list-style:none;padding:0;margin:0;display:grid;gap:10px}.lac-l li{padding:10px 12px;border:1px solid var(--line);border-radius:10px}
 
 body.rsp #versao{display:none}
+
+/* mapa das palavras */
+.pw{display:inline-block;margin:3px 5px 3px 0;padding:3px 10px;border-radius:999px;font-size:13px;line-height:1.35;border:1.5px solid transparent}
+.pw.ambos{background:var(--c);border-color:var(--c);color:light-dark(#fff,#111214);font-weight:600}
+.pw-col h3[style*="--I"]~div .pw.ambos{color:#111214}
+.pw.nat{border-color:var(--c);color:var(--ink)}
+.pw.ped{border:1.5px dashed var(--c);color:var(--ink);font-style:italic}
+.pw.nada{color:var(--mut);opacity:.5}
+.pw-leg{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:13px;color:var(--mut);margin-bottom:14px}
+.pw-leg .pw.ambos{color:var(--bg)}
+.pw-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.pw-col h3{margin:0 0 4px;padding-top:8px;border-top:4px solid var(--c);font-size:16px}
+.pw-sub{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:10px 0 2px}
+.pw-cards{margin-top:22px}.pw-cards h3{margin:0 0 6px;font-size:15px}.pw-cards p{margin:6px 0 0}
+.pw-alerta{border-color:var(--bad)!important}
+@media(max-width:900px){.pw-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){.pw{font-size:12px;padding:2px 8px}.pw-grid{gap:12px}}

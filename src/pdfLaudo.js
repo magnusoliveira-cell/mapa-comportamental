@@ -3,6 +3,7 @@
 import { jsPDF } from 'jspdf';
 import { F, FN, LID, T, COMP, TAL, fmtD, fmtT, low, lvI, lvF } from './engine.js';
 import { matchCargo, faixaMatch, NIVEIS, avaliaCHA, itensCHA, AVAL } from './match.js';
+import { mapaPalavras, leiturasPalavras, CATS } from './palavras.js';
 import { alertas, momento, pedidoAmbiente, intensidade, entrevista, devolutiva } from './guia.js';
 
 const RGB={E:[214,58,42],I:[236,160,0],P:[46,150,96],A:[44,98,200]};
@@ -273,6 +274,30 @@ export function montaLaudo(r,d,empresa,cargos=[],cargoAvaliado=null,chaAv=null){
  y+=8;const mw=52,mh=42;isolado(M+6,y,mw,mh);lideranca(M+6+mw+8,y,mw,mh);atual(M+6+2*(mw+8),y,mw,mh);y+=mh+10;
  mapaTalento(M+6,y,mw,mh,false);const y0=y;par(`${t1.res} ${x1.vant}`,8.6,INK,M+mw+14,L-mw-14);y=Math.max(y,y0+mh)+4;
  fonte('bold',9.5);doc.text('Tomada de decisão: ',M,y+3);fonte('normal',9.5);doc.text(d.dec.txt,M+33,y+3);y+=8;
+
+ /* ---------- 10a. mapa das palavras ---------- */
+ if(!d.soPct){nova();faixa('Mapa das palavras');
+  const mp=mapaPalavras(r),LT=leiturasPalavras(mp,pn);
+  par(`As 64 palavras do teste, cruzando as duas etapas: como ${pn} é (${mp.total.nat} palavras) e como sente que o trabalho pede que seja (${mp.total.adp}). São as escolhas da própria pessoa, o material mais concreto para a devolutiva.`,9,MUT);y+=1;
+  const CINZA=[176,180,186];
+  const chip=(x,yy,w,t,cat,cor,clara)=>{doc.setLineWidth(.35);
+   if(cat==='ambos'){doc.setFillColor(...cor);doc.roundedRect(x,yy,w,4.5,1.5,1.5,'F');fonte('bold',7.4,clara?INK:[255,255,255])}
+   else if(cat==='nat'){doc.setDrawColor(...cor);doc.roundedRect(x,yy,w,4.5,1.5,1.5,'S');fonte('normal',7.4,INK)}
+   else if(cat==='ped'){doc.setDrawColor(...cor);doc.setLineDashPattern([.9,.7],0);doc.roundedRect(x,yy,w,4.5,1.5,1.5,'S');doc.setLineDashPattern([],0);fonte('italic',7.4,INK)}
+   else fonte('normal',7.4,CINZA);
+   doc.text(t,x+2.2,yy+3.2)};
+  // legenda
+  let lx=M;[['ambos','Natural e pedido'],['nat','Natural, não pedido'],['ped','Pedido, não natural'],['nada','Não marcada']].forEach(([k,t])=>{const w=doc.getTextWidth?36:36;chip(lx,y,33,t,k,MUT,false);fonte('bold',7.6,INK);if(k!=='nada')doc.text(String(mp.cont[k]),lx+34.5,y+3.6);lx+=L/4});y+=10;
+  const cw=L/4,y0=y;let yMax=y;
+  F.forEach((f,i)=>{const x=M+i*cw,w=cw-3.5;let yy=y0;
+   doc.setFillColor(...RGB[f]);doc.rect(x,yy,w,1.3,'F');fonte('bold',10,INK);doc.text(FN[f],x,yy+6);yy+=9;
+   [['QUALIDADES',false],['PONTOS DE MELHORIA',true]].forEach(([tt,ng])=>{fonte('normal',6.2,MUT);doc.text(tt,x,yy+2.4);yy+=4;
+    mp.por[f].filter(z=>z.neg===ng).forEach(z=>{chip(x,yy,w,z.w,z.cat,RGB[f],f==='I');yy+=5.3});yy+=2});
+   yMax=Math.max(yMax,yy)});
+  y=yMax+3;
+  LT.forEach(l=>{quebra(22);fonte('bold',9.5,l.alerta?VERM:INK);doc.text(l.tit+'  ·  '+l.itens.length,M,y+3);y+=5.5;
+   par(l.itens.map(z=>z.w).join(', '),8.2,INK);par(l.txt+' Pergunta para a devolutiva: '+l.perg,8,MUT);y+=1.5});
+ }
 
  /* ---------- 10b. leitura do momento ---------- */
  if(!d.soPct){nova();faixa('Leitura do momento');

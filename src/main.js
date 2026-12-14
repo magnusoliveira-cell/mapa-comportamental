@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { F, FN, LID, T, W, ORDER, IND, MODOS, esc, lvI, today, fmtD, fmtT, low, derive, decisao, percentuais, decodifica, alvoCargo } from './engine.js';
+import { mapaPalavras, leiturasPalavras, CATS } from './palavras.js';
 import { CATALOGO, NIVEIS, PESOS, STATUS, matchCargo, faixaMatch, perfilSugerido, gerarPDI, AVAL, ACOES, itensCHA, lerLista, listaTexto, avaliaCHA } from './match.js';
 import { alertas, momento, pedidoAmbiente, intensidade, entrevista, devolutiva } from './guia.js';
 import { montaPDF, limpaNome } from './pdf.js';
@@ -386,6 +387,20 @@ function painelTime(rs,cargos){
  ${comCargo.length?`<h2 style="margin-top:30px">Match com o cargo avaliado</h2>${comCargo.sort((a,b)=>b[1].total-a[1].total).map(([r,m])=>rowBar(r.name+' · '+C[r.cargo_id].nome,m.total,100,'var(--A)',m.total+'%')).join('')}`:''}`;
 }
 
+/* ---------- mapa das palavras ---------- */
+function secPalavras(r,d){
+ const mp=mapaPalavras(r),nome=esc(r.name.split(' ')[0]),lt=leiturasPalavras(mp,nome);
+ const chip=x=>`<span class="pw ${x.cat}" style="--c:var(--${x.f})" title="${esc(x.w)}: ${CATS[x.cat].curto}">${esc(x.w)}</span>`;
+ const col=f=>{const ws=mp.por[f];return `<div class="pw-col"><h3 style="--c:var(--${f})">${FN[f]}</h3><p class="pw-sub">Qualidades</p><div>${ws.filter(x=>!x.neg).map(chip).join('')}</div><p class="pw-sub">Pontos de melhoria</p><div>${ws.filter(x=>x.neg).map(chip).join('')}</div></div>`};
+ const leg=['ambos','nat','ped','nada'].map(k=>`<span><span class="pw ${k}" style="--c:var(--mut)">${k==='nada'?'palavra':CATS[k].nome}</span> ${k==='nada'?'não marcada':mp.cont[k]}</span>`).join('');
+ return `<section class="band sec"><div class="wrap">
+  <h2>Mapa das palavras</h2>
+  <p class="mut" style="max-width:78ch;margin:6px 0 12px">As 64 palavras do teste, cruzando as duas etapas: como ${nome} é (${mp.total.nat} palavras) e como sente que o trabalho pede que seja (${mp.total.adp}). É o material mais concreto para a devolutiva: são as escolhas da própria pessoa.</p>
+  <div class="pw-leg">${leg}</div>
+  <div class="pw-grid">${F.map(col).join('')}</div>
+  ${lt.length?`<div class="cards pw-cards">${lt.map(l=>`<div class="card${l.alerta?' pw-alerta':''}"><h3>${l.tit} <span class="mut small">· ${l.itens.length}</span></h3><p class="small">${l.itens.map(x=>`<b>${esc(x.w)}</b>`).join(', ')}</p><p class="small">${l.txt}</p><p class="small mut"><i>Pergunta para a devolutiva:</i> ${l.perg}</p></div>`).join('')}</div>`:''}
+ </div></section>`}
+
 /* ---------- relatório ---------- */
 async function relatorio(rid){
  const row=await ok(sb.from('respostas').select('*').eq('id',rid).single());
@@ -443,7 +458,8 @@ async function relatorio(rid){
  <section class="band sec"><div class="wrap grid2">
   <div><h2>${pro?'Indicadores':'Como você está agora'}</h2>${inds.map(([k,n])=>rowBul(n,d.ind[k])).join('')}<p class="small mut" style="margin-top:10px">A faixa mais escura no meio da barra é o intervalo normal.</p></div>
   <div class="forcas"><h2>Forças e excessos</h2><p class="small mut" style="margin:0 0 12px">De que perfil vêm as palavras que a pessoa marcou sobre si mesma: à direita as qualidades, à esquerda os pontos de melhoria.</p>${forcas(d,limD)}</div>
- </div></section>`}
+ </div></section>
+ ${secPalavras(r,d)}`}
 
  <section class="band sec"><div class="wrap grid2">
   <div><h2>Pontos fortes</h2><ul class="l">${[...t1.f,...t2.f.slice(0,2)].map(x=>`<li>${x}</li>`).join('')}</ul></div>
