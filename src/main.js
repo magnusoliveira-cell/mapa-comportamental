@@ -43,7 +43,9 @@ const forcas=(d,lim)=>{const c=d.cnt;const pl=n=>n+(n===1?' palavra':' palavras'
  const nota=c?`<p class="small mut" style="margin-top:10px">Cada lado soma 100%. O número entre parênteses é a quantidade de palavras: ${pl(c.pos)} positivas e ${pl(c.neg)} ${c.neg===1?'negativa':'negativas'} marcadas na etapa 1.${c.neg<3?` <b>Poucas palavras negativas: o lado de melhoria tem pouco peso${c.neg?`, e ${c.neg===1?'uma única palavra já vira 100%':'cada uma vale '+Math.round(100/c.neg)+'%'}`:''}.</b>`:''}</p>`:'';
  return cab+linhas+nota};
 const rowBul=(lb,v)=>`<div class="row"><div class="lb">${esc(lb)}</div><div class="bl"><u></u><i style="width:${v}%"></i></div><div class="lv"><span class="num">${v}</span> ${esc(lvI(v).toLowerCase())}</div></div>`;
-const mini=p=>`<span class="mini" aria-hidden="true">${[...F].sort((x,y)=>p[y]-p[x]).map(f=>`<i style="flex-grow:${p[f]};background:var(--${f})"></i>`).join('')}</span>`;
+// escadinha do perfil (como a logo): um degrau por fator, do maior para o menor, altura proporcional ao percentual
+const mini=p=>{const o=[...F].sort((x,y)=>p[y]-p[x]),mx=Math.max(...F.map(f=>p[f]))||1;
+ return `<span class="mini" role="img" aria-label="${o.map(f=>FN[f]+' '+Math.round(p[f])+'%').join(', ')}" title="${o.map(f=>FN[f]+' '+Math.round(p[f])+'%').join(' · ')}">${o.map(f=>`<i style="height:${Math.max(14,p[f]/mx*100).toFixed(0)}%;background:var(--${f})"></i>`).join('')}</span>`};
 const tagMatch=v=>`<span class="tag nw ${v>=65?'ok':v<50?'bad':''}" title="${faixaMatch(v)}">${v}% · ${faixaMatch(v).replace('Match ','')}</span>`;
 
 /* ---------- dados ---------- */

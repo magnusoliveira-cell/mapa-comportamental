@@ -70,7 +70,8 @@ ul.l{margin:0;padding-left:18px}ul.l li{margin-bottom:5px}
 label.f{font-weight:600;display:grid;gap:6px}
 .lista{display:grid;gap:10px}
 .lista .card{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.mini{display:inline-flex;height:9px;width:150px;border-radius:5px;overflow:hidden}
+.mini{display:inline-flex;align-items:flex-end;gap:3px;height:24px;vertical-align:middle;margin-right:4px}
+.mini i{width:8px;border-radius:2px;display:block}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:18px 0 0;flex-wrap:wrap}
 .tabs a{padding:10px 14px;text-decoration:none;font-weight:600;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-1px}
 .tabs a[aria-current=page]{color:var(--ink);border-color:var(--ink)}
@@ -245,3 +246,4 @@ body.rsp #versao{display:none}
 .prof-tudo summary{cursor:pointer;font-weight:600;padding:11px 0}
 .prof-tudo .prof-l{margin-top:10px;max-width:640px}
 .tag.nw{white-space:nowrap}
+td:has(>.mini){white-space:nowrap}
