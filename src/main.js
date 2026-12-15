@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { F, FN, LID, T, W, ORDER, IND, MODOS, esc, lvI, today, fmtD, fmtT, low, derive, decisao, percentuais, decodifica, alvoCargo } from './engine.js';
+import { F, FN, LID, T, W, ORDER, IND, MODOS, esc, lvI, today, fmtD, fmtT, low, derive, decisao, percentuais, alvoCargo } from './engine.js';
 import { mapaPalavras, leiturasPalavras, CATS } from './palavras.js';
 import { CATALOGO, NIVEIS, PESOS, STATUS, matchCargo, faixaMatch, perfilSugerido, gerarPDI, AVAL, ACOES, itensCHA, lerLista, listaTexto, avaliaCHA } from './match.js';
 import { alertas, momento, pedidoAmbiente, intensidade, entrevista, devolutiva } from './guia.js';
@@ -44,7 +44,7 @@ const forcas=(d,lim)=>{const c=d.cnt;const pl=n=>n+(n===1?' palavra':' palavras'
  return cab+linhas+nota};
 const rowBul=(lb,v)=>`<div class="row"><div class="lb">${esc(lb)}</div><div class="bl"><u></u><i style="width:${v}%"></i></div><div class="lv"><span class="num">${v}</span> ${esc(lvI(v).toLowerCase())}</div></div>`;
 const mini=p=>`<span class="mini" aria-hidden="true">${[...F].sort((x,y)=>p[y]-p[x]).map(f=>`<i style="flex-grow:${p[f]};background:var(--${f})"></i>`).join('')}</span>`;
-const tagMatch=v=>`<span class="tag ${v>=65?'ok':v<50?'bad':''}">${v}% · ${faixaMatch(v).toLowerCase()}</span>`;
+const tagMatch=v=>`<span class="tag nw ${v>=65?'ok':v<50?'bad':''}" title="${faixaMatch(v)}">${v}% · ${faixaMatch(v).replace('Match ','')}</span>`;
 
 /* ---------- dados ---------- */
 const db={
@@ -148,11 +148,7 @@ async function empresa(id,aba){
  if(aba==='pessoas'){
   const rows=resps.map(r=>{const R=fromDB(r),d=derive(R,cargos),c=C[r.cargo_id],m=c?matchCargo(d,c):null;
    return `<tr class="linha-link" data-href="#/r/${r.id}"><td><a class="nome-link" href="#/r/${r.id}"><b>${esc(r.nome)}</b></a><div class="small mut">${esc(r.cargo_texto||'')}</div></td><td>${c?esc(c.nome):'<span class="mut">sem cargo</span>'}</td><td>${mini(d.p)} <span class="small">${FN[d.ord[0]]}</span></td><td>${m?tagMatch(m.total):'<span class="mut small">—</span>'}</td><td class="n">${fmtD(r.data)}</td><td class="n"><a class="btn" href="#/r/${r.id}">Relatório</a> <a class="btn" href="#/pdi/${r.id}">PDI</a></td></tr>`}).join('');
-  corpo=`<div class="tw">${resps.length?`<table class="t"><thead><tr><th>Pessoa</th><th>Cargo avaliado</th><th>Perfil</th><th>Match</th><th>Data</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="mut">Ninguém respondeu ainda. Convide pessoas na aba “Convites”.</p>'}</div>
-  <h2 style="margin-top:32px">Importar respostas antigas</h2>
-  <p class="small mut" style="max-width:74ch">Cole códigos <code>MC1-</code> do Mapa antigo (um por linha), ou uma lista com percentuais no formato <code>[{"name":"Fulano","role":"Vendas","date":"2026-12-10","pct":{"E":25,"I":30,"P":25,"A":20}}]</code>.</p>
-  <textarea id="imp" rows="3" style="max-width:70ch;font:14px/1.4 ui-monospace,monospace"></textarea>
-  <div class="acts" style="margin-top:10px"><select id="impCargo" style="max-width:22em"><option value="">Sem cargo</option>${cargos.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select><button class="pri" id="bImp">Importar</button></div>`;
+  corpo=`<div class="tw">${resps.length?`<table class="t"><thead><tr><th>Pessoa</th><th>Cargo avaliado</th><th>Perfil</th><th>Match</th><th>Data</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="mut">Ninguém respondeu ainda. Convide pessoas na aba “Convites”.</p>'}</div>`;
  }
  if(aba==='cargos'){
   corpo=`<div class="lista" style="max-width:900px">${cargos.map(c=>{const n=(c.competencias||[]).length;return `<div class="card"><div><b>${esc(c.nome)}</b><div class="small mut">${n} ${n===1?'competência':'competências'} · perfil ideal ${F.map(f=>FN[f].slice(0,3)+' '+Math.round(c[f.toLowerCase()])+'%').join(', ')}</div></div><div class="acts">${mini({E:+c.e,I:+c.i,P:+c.p,A:+c.a})}<a class="btn" href="#/e/${id}/cargo/${c.id}">Editar</a></div></div>`}).join('')||'<p class="mut">Nenhum cargo ainda.</p>'}</div>
@@ -192,15 +188,6 @@ async function empresa(id,aba){
 
  $$('td.adq').forEach(td=>{td.onclick=()=>lacunas(td.dataset.r,td.dataset.c);td.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();lacunas(td.dataset.r,td.dataset.c)}}});
  $$('tr.linha-link').forEach(tr=>tr.onclick=ev=>{if(ev.target.closest('a,button,input,select'))return;location.hash=tr.dataset.href});
- if(aba==='pessoas'&&$('#bImp'))$('#bImp').onclick=async()=>{
-  const linhas=$('#imp').value.split(/[\r\n]+/).map(s=>s.trim()).filter(Boolean);const novos=[];let ruins=0;
-  for(const t of linhas){
-   if(t.startsWith('MC1-')){const r=decodifica(t);r?novos.push({nome:r.name,cargo_texto:r.role,data:r.date,secs:r.secs,nat:r.nat,adp:r.adp}):ruins++}
-   else if(t.startsWith('[')||t.startsWith('{')){try{for(const x of [].concat(JSON.parse(t)))x&&x.name&&x.pct?novos.push({nome:String(x.name),cargo_texto:String(x.role||''),data:x.date||today(),pct:x.pct}):ruins++}catch(e){ruins++}}
-   else ruins++}
-  if(!novos.length)return toast('Nada reconhecido para importar.');
-  const cid=$('#impCargo').value||null;
-  try{await ok(sb.from('respostas').insert(novos.map(n=>({...n,empresa_id:id,cargo_id:cid}))));toast(novos.length+' importada(s)'+(ruins?', '+ruins+' linha(s) ignorada(s)':''));rota()}catch(x){erro(x)}};
  if(aba==='convites'){
   const porId=Object.fromEntries(convs.map(v=>[v.id,v]));
   const texto=v=>`Olá, ${v.nome.split(' ')[0]}!\n\nVocê foi convidado(a) pela ${e.nome} para responder a avaliação comportamental do Evolua. São duas etapas de marcar palavras, de 3 a 5 minutos no total. Não existe resposta certa.\n\nResponda por este link:\n${linkTeste(v.token)}\n\nObrigado!`;
