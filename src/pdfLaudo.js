@@ -3,6 +3,7 @@
 import { jsPDF } from 'jspdf';
 import { logoPDF, logoLarg } from './marca.js';
 import { profissoes } from './profissoes.js';
+import { mapaPalavras, leiturasPalavras } from './palavras.js';
 import { F, FN, LID, T, COMP, TAL, fmtD, fmtT, low, lvI, lvF } from './engine.js';
 import { matchCargo, faixaMatch, NIVEIS, avaliaCHA, itensCHA, AVAL } from './match.js';
 import { alertas, momento, pedidoAmbiente, intensidade, entrevista, devolutiva } from './guia.js';
@@ -290,6 +291,23 @@ export function montaLaudo(r,d,empresa,cargos=[],cargoAvaliado=null,chaAv=null){
  y+=8;const mw=52,mh=42;isolado(M+6,y,mw,mh);lideranca(M+6+mw+8,y,mw,mh);atual(M+6+2*(mw+8),y,mw,mh);y+=mh+10;
  mapaTalento(M+6,y,mw,mh,false);const y0=y;par(`${t1.res} ${x1.vant}`,8.6,INK,M+mw+14,L-mw-14);y=Math.max(y,y0+mh)+4;
  fonte('bold',9.5);doc.text('Tomada de decisão: ',M,y+3);fonte('normal',9.5);doc.text(d.dec.txt,M+33,y+3);y+=8;
+
+ /* ---------- 10a. resumo das palavras (sem listar as palavras: o mapa completo fica só na plataforma) ---------- */
+ if(!d.soPct){nova();faixa('Resumo das palavras');
+  const mp=mapaPalavras(r),LT=Object.fromEntries(leiturasPalavras(mp,pn,true).map(l=>[l.k,l]));
+  par(`Cruzamento das duas etapas do teste: como ${pn} se descreve (${mp.total.nat} palavras) e como sente que o trabalho pede que seja (${mp.total.adp} palavras). Aqui aparece o resumo por grupo e por fator.`,8.8,MUT);y+=1;
+  let lx=M;fonte('normal',7.4,MUT);F.forEach(f=>{doc.setFillColor(...RGB[f]);doc.rect(lx,y,3,3,'F');doc.text(FN[f],lx+4.2,y+2.5);lx+=doc.getTextWidth(FN[f])+10});y+=8;
+  const GR=[['forca','Força em uso','É assim e o trabalho pede.'],['esforco','Esforço de adaptação','O trabalho pede e não é natural.'],['guardado','Talento guardado','É natural e o trabalho não pede.'],['cobrado','Excesso cobrado pelo ambiente','Ponto de melhoria que sente que o trabalho pede.'],['reconhecido','Pontos que reconhece em si','Ponto de melhoria que reconhece e o trabalho não pede.']];
+  const mx=Math.max(4,...GR.map(([k])=>mp.g[k].length));
+  GR.forEach(([k,tit,def])=>{const its=mp.g[k],n=its.length,al=k==='cobrado'&&n>0;quebra(26);
+   fonte('bold',10.5,al?VERM:INK);doc.text(tit,M,y+3.5);fonte('bold',10.5,al?VERM:INK);doc.text(n+(n===1?' palavra':' palavras'),M+L,y+3.5,{align:'right'});y+=5.5;
+   y+=1;
+   const bw=L,cnt={};F.forEach(f=>cnt[f]=its.filter(x=>x.f===f).length);
+   doc.setFillColor(...SOFT);doc.rect(M,y,bw,4,'F');let x=M;[...F].sort((a,b)=>cnt[b]-cnt[a]).forEach(f=>{if(cnt[f]){const w=bw*cnt[f]/mx;doc.setFillColor(...RGB[f]);doc.rect(x,y,w,4,'F');x+=w}});y+=6.5;
+   if(n){const fs=F.filter(f=>cnt[f]).sort((a,b)=>cnt[b]-cnt[a]);par('Mais presente em: '+fs.map(f=>FN[f]+' ('+cnt[f]+')').join(', ')+'.',8.4);
+    if(LT[k])par(LT[k].txt,8.4,MUT)}else par('Nenhuma palavra neste grupo.',8.4,MUT);
+   y+=3});
+ }
 
  /* ---------- 10b. leitura do momento ---------- */
  if(!d.soPct){nova();faixa('Leitura do momento');

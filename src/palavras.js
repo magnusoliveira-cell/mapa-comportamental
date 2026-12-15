@@ -23,7 +23,7 @@ export function mapaPalavras(r){
  return{por,cont,g,total:{nat:N.size,adp:A.size}}}
 
 // leituras prontas para o consultor; nome = primeiro nome da pessoa
-export function leiturasPalavras(m,nome){
+export function leiturasPalavras(m,nome,semPalavras=false){
  const lista=a=>a.map(x=>x.w).join(', ');
  const out=[];
  if(m.g.forca.length)out.push({k:'forca',tit:'Força em uso',itens:m.g.forca,
@@ -36,7 +36,7 @@ export function leiturasPalavras(m,nome){
   txt:`É natural, mas ${nome} não sente que o trabalho pede. Pode ser talento parado na função atual, ou algo que só aparece fora do trabalho.`,
   perg:'Onde você poderia usar mais isso aqui dentro?'});
  if(m.g.cobrado.length)out.push({k:'cobrado',tit:'Excesso cobrado pelo ambiente',itens:m.g.cobrado,alerta:true,
-  txt:`Pontos de melhoria que ${nome} sente que o trabalho pede (${lista(m.g.cobrado)}). Costuma indicar pressão, cultura ou liderança que reforça o excesso. Vale investigar com cuidado.`,
+  txt:`Pontos de melhoria que ${nome} sente que o trabalho pede${semPalavras?'':' ('+lista(m.g.cobrado)+')'}. Costuma indicar pressão, cultura ou liderança que reforça o excesso. Vale investigar com cuidado.`,
   perg:'O que no seu trabalho faz você sentir que precisa ser assim?'});
  if(m.g.reconhecido.length)out.push({k:'reconhecido',tit:'Pontos que reconhece em si',itens:m.g.reconhecido,
   txt:`${nome} reconhece em si e sente que o trabalho não pede. É material para o PDI com boa chance de adesão, porque a própria pessoa já identificou.`,
