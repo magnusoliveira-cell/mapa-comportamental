@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { logoPDF } from './marca.js';
 import { FN, fmtD } from './engine.js';
 
 export function montaPDFdoPDI(P,r,d,empresa,cargo){
@@ -10,6 +11,7 @@ export function montaPDFdoPDI(P,r,d,empresa,cargo){
  const quebra=h=>{if(y+h>FIM){doc.addPage();y=M}};
  const par=(t,s=9.5,c=INK,x=M,w=L)=>{const ls=doc.splitTextToSize(String(t||''),w);quebra(ls.length*s*.42+2);fonte('normal',s,c);doc.text(ls,x,y+3);y+=ls.length*s*.42+2};
 
+ logoPDF(doc,M,y-1.2,5.5,INK,RGB);y+=9;
  fonte('normal',11,MUT);doc.text('Plano de Desenvolvimento Individual'+(empresa?'  ·  '+empresa:''),M,y+4);y+=9;
  fonte('bold',21);doc.text(r.name,M,y+7);y+=12;
  fonte('normal',10,MUT);doc.text(FN[d.ord[0]]+' com traço '+FN[d.ord[1]]+(cargo?'  ·  referência: '+cargo.nome:''),M,y+3);y+=7;

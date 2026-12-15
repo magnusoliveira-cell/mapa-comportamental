@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { logoPDF } from './marca.js';
 import { F, FN, LID, T, IND, MODOS, lvI, fmtD, fmtT, low } from './engine.js';
 
 export const limpaNome=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9 _.-]/g,'').trim()||'perfil';
@@ -67,7 +68,7 @@ export function montaPDF(r,d,modo,empresa){
   fonte('normal',7.6,INK);doc.text(Math.round(neg)+'%'+(cn!=null?' ('+cn+')':'')+' / '+Math.round(pos)+'%'+(cp!=null?' ('+cp+')':''),M+L,y+3.4,{align:'right'});y+=6.6};
 
  /* capa */
- fonte('normal',11,MUT);doc.text('Evolua'+(empresa?'  ·  '+empresa:''),M,y+4);y+=9;
+ {const lw=logoPDF(doc,M,y-1.2,5.5,INK,RGB);if(empresa){fonte('normal',11,MUT);doc.text('·   '+empresa,M+lw+3.5,y+4)}}y+=10;
  h1(r.name);
  fonte('normal',11,MUT);doc.text(FN[f1]+' com traço '+FN[f2],M,y+3);y+=9;
  faixa();

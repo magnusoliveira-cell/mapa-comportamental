@@ -21,7 +21,8 @@ input,select,textarea{font:inherit;font-size:16px;min-height:44px;width:100%;pad
 textarea{padding:10px 12px;min-height:80px}
 input[type=checkbox]{width:20px;min-height:20px;height:20px;accent-color:var(--ink)}
 .top{border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between}
-.brand{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:17px;text-decoration:none}
+.brand{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:17px;text-decoration:none;display:inline-flex;align-items:center;min-height:32px}
+.brand .logo{height:24px;width:auto;display:block}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
 .hero{display:grid;gap:16px}
 .stack4{display:flex;height:clamp(78px,12vw,118px);border-radius:12px;overflow:hidden}
@@ -93,7 +94,7 @@ body.rsp .top{display:none}
 .rsp-hero{background:linear-gradient(150deg,#111827 0%,#1e2a4a 60%,#23386e 100%);color:#fff;padding:28px max(5vw,20px) 34px;position:relative;overflow:hidden}
 .rsp-hero .wrap{max-width:760px;display:grid;gap:14px}
 .rsp-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.rsp-marca{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:15px;letter-spacing:.01em;opacity:.92}
+.rsp-marca{display:inline-flex;align-items:center}.rsp-marca .logo{height:26px;width:auto;display:block}
 .rsp-eyebrow{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#c7d2fe;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:99px;padding:5px 11px;width:max-content;max-width:100%}
 .rsp-hero h1{font-size:clamp(30px,8vw,46px);line-height:1.05;color:#fff}
 .rsp-hero p{color:#d6dbe6;font-size:17px;margin:0;max-width:52ch}

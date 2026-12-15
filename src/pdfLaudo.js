@@ -1,6 +1,7 @@
 // Laudo completo: mesma sequência de seções e tipos de gráfico de um laudo DISC tradicional,
 // com textos e visual próprios do Evolua.
 import { jsPDF } from 'jspdf';
+import { logoPDF, logoLarg } from './marca.js';
 import { F, FN, LID, T, COMP, TAL, fmtD, fmtT, low, lvI, lvF } from './engine.js';
 import { matchCargo, faixaMatch, NIVEIS, avaliaCHA, itensCHA, AVAL } from './match.js';
 import { mapaPalavras, leiturasPalavras, CATS } from './palavras.js';
@@ -128,7 +129,7 @@ export function montaLaudo(r,d,empresa,cargos=[],cargoAvaliado=null,chaAv=null){
  doc.setFillColor(...FAIXA);doc.rect(0,0,210,118,'F');
  // mosaico dos quatro fatores
  const bx=118,by=24,s=24;[['I',0,0],['P',1,0],['E',0,1],['A',1,1]].forEach(([f,i,j])=>{doc.setFillColor(...RGB[f]);doc.roundedRect(bx+i*(s+3),by+j*(s+3),s,s,3,3,'F');fonte('bold',20,[255,255,255]);doc.text(f==='I'?'C':f,bx+i*(s+3)+s/2,by+j*(s+3)+s/2+3,{align:'center'});fonte('normal',6.5,[255,255,255]);doc.text(FN[f],bx+i*(s+3)+s/2,by+j*(s+3)+s-3,{align:'center'})});
- fonte('normal',10,[200,205,215]);doc.text('EVOLUA'+(empresa?'  ·  '+empresa.toUpperCase():''),M,30);
+ {const lw=logoPDF(doc,M,23.9,6.5,[255,255,255],{E:[255,106,82],I:[255,197,61],P:[60,193,130],A:[106,147,255]});if(empresa){fonte('normal',10,[200,205,215]);doc.text('·   '+empresa.toUpperCase(),M+lw+4,30.1)}}
  fonte('bold',26,[255,255,255]);doc.text(doc.splitTextToSize('Relatório de mapeamento de perfil comportamental',90),M,48);
  y=134;fonte('bold',20);doc.text(nome.toUpperCase(),M,y);y+=8;
  const cart=[['Perfil',d.code],['Predominante',FN[f1]],['Cargo ou vaga',r.role||'não informado'],['Data',fmtD(r.date)]];
@@ -334,6 +335,6 @@ export function montaLaudo(r,d,empresa,cargos=[],cargoAvaliado=null,chaAv=null){
 
  /* rodapé */
  const tot=doc.internal.getNumberOfPages();
- for(let i=2;i<=tot;i++){doc.setPage(i);fonte('normal',7,MUT);doc.text(fmtD(r.date),M,10);doc.text('Evolua'+(empresa?' · '+empresa:''),105,10,{align:'center'});
+ for(let i=2;i<=tot;i++){doc.setPage(i);fonte('normal',7,MUT);doc.text(fmtD(r.date),M,10);{const lh=3.2,lw=logoLarg(lh),et=empresa?'·  '+empresa:'',tw=et?doc.getTextWidth(et)+2.2:0,x0=105-(lw+tw)/2;logoPDF(doc,x0,10-lh*.948,lh,INK,RGB);if(et)doc.text(et,x0+lw+2.2,10)}
   doc.setDrawColor(...LINHA);doc.setLineWidth(.2);doc.line(M,284,M+L,284);doc.text(nome,M,289);doc.text(i+'/'+tot,M+L,289,{align:'right'})}
  return doc}

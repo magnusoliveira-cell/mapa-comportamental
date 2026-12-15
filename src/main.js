@@ -7,10 +7,12 @@ import { alertas, momento, pedidoAmbiente, intensidade, entrevista, devolutiva }
 import { montaPDF, limpaNome } from './pdf.js';
 import { montaPDFdoPDI } from './pdfPdi.js';
 import { montaLaudo } from './pdfLaudo.js';
+import { logoSVG } from './marca.js';
 
 const sb=createClient(SUPABASE_URL,SUPABASE_KEY,{db:{schema:'mapa'}});
 const app=document.getElementById('app'), nav=document.getElementById('nav');
 const $=s=>app.querySelector(s), $$=s=>[...app.querySelectorAll(s)];
+document.querySelector('header.top .brand').innerHTML=logoSVG();
 let sessao=null, admin=false;
 const ui={modo:'pro'};
 
@@ -571,19 +573,20 @@ async function teste(token){
  if(error||!info)return tela(`<section class="band"><div class="wrap"><h1>Link indisponível</h1><p class="mut" style="margin-top:12px">Este link não existe, foi desativado ou já foi respondido. Se precisar responder de novo, peça um novo link a quem te convidou.</p></div></section>`);
  const st={step:-1,name:info.nome||'',role:info.cargo||'',email:info.email||'',t0:0,nat:new Set(),adp:new Set()};
  document.body.classList.add('rsp');
- const marca=`<div class="disc-mark" aria-hidden="true"><i>C</i><i>P</i><i>E</i><i>A</i></div>`;
+ const marca='';
+ const logoBranca=logoSVG({cores:{E:'#ff6a52',I:'#ffc53d',P:'#3cc182',A:'#6a93ff',txt:'#fff'}});
  const ico={
   alvo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>',
   cadeado:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
   relogio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'};
  const hero=(etapa,titulo,texto,compacto)=>`<header class="rsp-hero${compacto?' compacto':''}"><div class="wrap">
-  <div class="rsp-top"><span class="rsp-marca">Evolua</span>${marca}</div>
+  <div class="rsp-top"><span class="rsp-marca">${logoBranca}</span>${marca}</div>
   ${etapa?`<div class="rsp-prog" aria-label="Etapa ${etapa} de 3">${[1,2,3].map(i=>`<span class="${i<=etapa?'on':''}"></span>`).join('')}</div><span class="small" style="color:#c7d2fe">Etapa ${etapa} de 3</span>`:`<span class="rsp-eyebrow">Convite · ${esc(info.empresa)}</span>`}
   <h1>${titulo}</h1>${texto?`<p>${texto}</p>`:''}</div></header>`;
  const draw=()=>{
   if(st.step===-1){
    tela(hero(0,'Mapeamento de perfil comportamental',`${st.name?esc(st.name.trim())+', você':'Você'} foi convidado(a) para responder um mapeamento rápido do seu estilo de trabalho.`)
-   .replace('</p></div></header>',`</p><div class="rsp-meta"><span>⏱ 3 a 5 min</span>${info.cargo?`<span>💼 ${esc(info.cargo)}</span>`:''}</div></div></header>`).replace('class="rsp-hero"','class="rsp-hero abertura"').replace('<span class="rsp-marca">Evolua</span>',`<span class="rsp-eyebrow">Convite · ${esc(info.empresa)}</span>`).replace(/<\/div>\s*<span class="rsp-eyebrow">Convite[^<]*<\/span>\s*<h1>/,'</div><h1>')+
+   .replace('</p></div></header>',`</p><div class="rsp-meta"><span>⏱ 3 a 5 min</span>${info.cargo?`<span>💼 ${esc(info.cargo)}</span>`:''}</div></div></header>`).replace('class="rsp-hero"','class="rsp-hero abertura"')+
    `<section class="rsp-body abertura"><div class="wrap">
     <h2>Como funciona</h2>
     <ol class="passos">
