@@ -2,6 +2,7 @@
 // com textos e visual próprios do Evolua.
 import { jsPDF } from 'jspdf';
 import { logoPDF, logoLarg } from './marca.js';
+import { profissoes } from './profissoes.js';
 import { F, FN, LID, T, COMP, TAL, fmtD, fmtT, low, lvI, lvF } from './engine.js';
 import { matchCargo, faixaMatch, NIVEIS, avaliaCHA, itensCHA, AVAL } from './match.js';
 import { mapaPalavras, leiturasPalavras, CATS } from './palavras.js';
@@ -240,6 +241,21 @@ export function montaLaudo(r,d,empresa,cargos=[],cargoAvaliado=null,chaAv=null){
  par('A escala compara a pessoa consigo mesma: mostra onde ela tem mais e menos facilidade, não o quanto ela sabe fazer. Competência baixa não impede o resultado, só custa mais esforço.',8.4,MUT);
  sub('Mais desenvolvidas');par(d.comp.slice(0,5).map(c=>c[0]+' ('+c[1]+')').join(',  '),9);
  sub('Menos desenvolvidas');par(d.comp.slice(-5).reverse().map(c=>c[0]+' ('+c[1]+')').join(',  '),9);
+
+ /* ---------- 8b. profissões que mais combinam ---------- */
+ {const {todas,areas}=profissoes(d);nova();faixa('Profissões que mais combinam');
+  par(`Afinidade entre o perfil natural de ${pn} e o perfil típico de cada profissão, somada às competências que ela mais pede (40% perfil e 60% competências, a mesma conta do match com cargos). Mostra onde tende a render com menos esforço. Não considera formação, experiência nem interesse.`,8.6,MUT);y+=2;
+  sub('As 10 profissões com mais afinidade');
+  todas.slice(0,10).forEach((p,i)=>{quebra(11);fonte('bold',8.8,MUT);doc.text(String(i+1),M,y+3.4);fonte('bold',9.2);doc.text(p.nome,M+6,y+3.4);
+   const nw=doc.getTextWidth(p.nome);fonte('normal',7.6,MUT);doc.text(p.area,M+6+nw+2,y+3.4);fonte('bold',9.5);doc.text(p.total+'%',M+L,y+3.4,{align:'right'});
+   const x0=M+6,bw=L-6-14;doc.setFillColor(...SOFT);doc.rect(x0,y+4.9,bw,2.4,'F');doc.setFillColor(...RGB[p.fator]);doc.rect(x0,y+4.9,bw*p.total/100,2.4,'F');
+   const nt=[p.favor.length?'A favor: '+p.favor.slice(0,3).join(', ').toLowerCase():'',p.esforco.length?'Pede esforço: '+p.esforco.slice(0,2).join(', ').toLowerCase():''].filter(Boolean).join('   ·   ');
+   fonte('normal',7.4,MUT);doc.text(nt,x0,y+10.2);y+=12});
+  fonte('normal',7.4,MUT);let lx=M+6;F.forEach(f=>{doc.setFillColor(...RGB[f]);doc.rect(lx,y-.6,3,3,'F');doc.text(FN[f],lx+4.2,y+1.8);lx+=doc.getTextWidth(FN[f])+10});doc.text('cor da barra = perfil típico da profissão',lx+2,y+1.8);y+=7;
+  sub('Áreas com mais afinidade (média das três profissões mais próximas de cada área)');
+  areas.forEach(a=>{quebra(7);fonte('normal',8.6);doc.text(a.area,M,y+3.4);const x0=M+52,bw=L-52-14;doc.setFillColor(...SOFT);doc.rect(x0,y+.8,bw,3.6,'F');doc.setFillColor(...INK);doc.rect(x0,y+.8,bw*a.total/100,3.6,'F');fonte('normal',8);doc.text(a.total+'%',M+L,y+3.4,{align:'right'});y+=5.3});
+  y+=3;
+  sub('Menos afinidade');par(todas.slice(-5).reverse().map(p=>p.nome+' ('+p.total+'%)').join(', ')+'. Não é impedimento: indica onde o esforço de adaptação seria maior.',8.6)}
 
  /* ---------- 9. match (se houver cargos) ---------- */
  if(cargos.length){nova();faixa('Aderência aos cargos');

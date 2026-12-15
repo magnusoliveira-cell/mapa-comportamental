@@ -8,6 +8,7 @@ import { montaPDF, limpaNome } from './pdf.js';
 import { montaPDFdoPDI } from './pdfPdi.js';
 import { montaLaudo } from './pdfLaudo.js';
 import { logoSVG } from './marca.js';
+import { profissoes } from './profissoes.js';
 
 const sb=createClient(SUPABASE_URL,SUPABASE_KEY,{db:{schema:'mapa'}});
 const app=document.getElementById('app'), nav=document.getElementById('nav');
@@ -390,6 +391,25 @@ function painelTime(rs,cargos){
 }
 
 /* ---------- mapa das palavras ---------- */
+// profissões que mais combinam com o perfil natural (catálogo em profissoes.js)
+function secProfissoes(r,d){
+ const {todas,areas}=profissoes(d),pn=esc(String(r.name||'').split(' ')[0]);
+ const nota=p=>[p.favor.length?'A favor: '+p.favor.slice(0,3).join(', ').toLowerCase():'',p.esforco.length?'Pede esforço: '+p.esforco.slice(0,2).join(', ').toLowerCase():''].filter(Boolean).join(' · ');
+ const item=(p,i)=>`<li><div class="prof-h"><span class="prof-n">${i+1}</span><div class="prof-t"><b>${esc(p.nome)}</b> <span class="small mut">${esc(p.area)}</span></div><b class="num">${p.total}%</b></div>
+  <div class="trk"><i style="width:${p.total}%;background:var(--${p.fator})"></i></div><p class="small mut">${nota(p)}</p></li>`;
+ return `<section class="band sec prof"><div class="wrap">
+  <h2>Profissões que mais combinam</h2>
+  <p class="small mut" style="max-width:78ch;margin:0 0 18px">Afinidade entre o perfil natural de ${pn} e o perfil típico de cada profissão, somada às competências que ela mais pede (mesma conta do match com cargos: 40% perfil e 60% competências). Mostra onde tende a render com menos esforço. Não considera formação, experiência nem interesse: use como ponto de partida para a conversa.</p>
+  <div class="grid2">
+   <div><h3>As 10 profissões com mais afinidade</h3><div class="legend" style="margin-top:6px">${F.map(f=>`<span><b class="sq" style="background:var(--${f})"></b>${FN[f]}</span>`).join('')}<span>cor = perfil típico da profissão</span></div><ol class="prof-l">${todas.slice(0,10).map(item).join('')}</ol></div>
+   <div><h3>Áreas com mais afinidade</h3>${areas.map(a=>rowBar(a.area,a.total,100,'var(--ink)',a.total+'%')).join('')}
+    <p class="small mut" style="margin-top:8px">Média das três profissões mais próximas de cada área.</p>
+    <h3 style="margin-top:22px">Menos afinidade</h3><p class="small" style="margin:0 0 4px">${todas.slice(-5).reverse().map(p=>esc(p.nome)+' ('+p.total+'%)').join(', ')}.</p>
+    <p class="small mut">São as profissões em que o jeito natural mais se distancia do que o trabalho costuma pedir. Não é impedimento: indica onde o esforço de adaptação seria maior.</p></div>
+  </div>
+  <details class="prof-tudo"><summary>Ver as ${todas.length} profissões</summary><ol class="prof-l" start="11">${todas.slice(10).map((p,i)=>item(p,i+10)).join('')}</ol></details>
+ </div></section>`}
+
 function secPalavras(r,d){
  const mp=mapaPalavras(r),nome=esc(r.name.split(' ')[0]),lt=leiturasPalavras(mp,nome);
  const chip=x=>`<span class="pw ${x.cat}" style="--c:var(--${x.f})" title="${esc(x.w)}: ${CATS[x.cat].curto}">${esc(x.w)}</span>`;
@@ -475,6 +495,7 @@ async function relatorio(rid){
   <div><h2>Competências</h2><div class="legend">${F.map(f=>`<span><b class="sq" style="background:var(--${f})"></b>${FN[f]}</span>`).join('')}</div>${d.comp.map(([n,v,f])=>rowBar(n,v,maxC,`var(--${f})`,String(v))).join('')}</div>
   <div><h2>Áreas de talento</h2>${d.tal.map(([n,v])=>rowBar(n,v,100,'var(--ink)',v+'%')).join('')}<ul class="l small" style="margin-top:12px">${d.tal.slice(0,3).map(([n,v,ds])=>`<li><b>${n}, ${v}%.</b> ${ds}</li>`).join('')}</ul></div>
  </div></section>
+ ${secProfissoes(r,d)}
  ${d.soPct?'':`<section class="band sec"><div class="wrap"><h2>Leitura do momento</h2>
   <div class="grid2"><div>
    ${mo?`<div class="card" style="display:block"><h3>${mo.tit}</h3><p class="small mut" style="margin:4px 0 8px">Energia ${mo.ener} (${mo.nivelE.toLowerCase()}) · Exigência do ambiente ${mo.exig} (${mo.nivelX.toLowerCase()})</p><p class="small" style="margin:0">${mo.txt}</p></div>`:''}

@@ -232,3 +232,15 @@ body.rsp #versao{display:none}
 .pw-alerta{border-color:var(--bad)!important}
 @media(max-width:900px){.pw-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:460px){.pw{font-size:12px;padding:2px 8px}.pw-grid{gap:12px}}
+.prof-l{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.prof-l li{display:grid;gap:5px}
+.prof-h{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:baseline}
+.prof-n{font-family:"Space Grotesk",sans-serif;font-weight:700;color:var(--mut);font-size:14px}
+.prof-t b{font-weight:600}
+.prof-h .num{font-size:17px}
+.prof-l .trk{height:9px;margin-left:30px}.prof-l .trk i{border-radius:5px}
+.prof-l p{margin:0 0 0 30px}
+.prof .row{--lb:12.5em}
+.prof-tudo{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
+.prof-tudo summary{cursor:pointer;font-weight:600;padding:11px 0}
+.prof-tudo .prof-l{margin-top:10px;max-width:640px}
