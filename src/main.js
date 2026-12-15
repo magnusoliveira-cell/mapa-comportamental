@@ -55,7 +55,7 @@ async function rota(){
  document.body.classList.remove('rsp','rsp-abre');
  if(!sessao){nav.innerHTML='';return login()}
  if(!admin){nav.innerHTML=`<button id="sair">Sair</button>`;nav.querySelector('#sair').onclick=sair;
-  return tela(`<section class="band"><div class="wrap"><h1>Sem acesso</h1><p class="mut" style="margin-top:12px">Esta conta (${esc(sessao.user.email)}) entrou, mas não está na lista de administradores do Mapa comportamental.</p></div></section>`)}
+  return tela(`<section class="band"><div class="wrap"><h1>Sem acesso</h1><p class="mut" style="margin-top:12px">Esta conta (${esc(sessao.user.email)}) entrou, mas não está na lista de administradores do Evolua.</p></div></section>`)}
  const atual=p[0]||'painel';
  nav.innerHTML=[['#/','Painel','painel'],['#/empresas','Empresas','empresas'],['#/usuarios','Usuários','usuarios']].map(([h,t,k])=>`<a class="btn${(k===atual||(k==='empresas'&&['e','r','pdi'].includes(atual)))?' pri':''}" href="${h}">${t}</a>`).join('')+`<button id="sair">Sair</button>`;nav.querySelector('#sair').onclick=sair;
  try{
@@ -192,9 +192,9 @@ async function empresa(id,aba){
   try{await ok(sb.from('respostas').insert(novos.map(n=>({...n,empresa_id:id,cargo_id:cid}))));toast(novos.length+' importada(s)'+(ruins?', '+ruins+' linha(s) ignorada(s)':''));rota()}catch(x){erro(x)}};
  if(aba==='convites'){
   const porId=Object.fromEntries(convs.map(v=>[v.id,v]));
-  const texto=v=>`Olá, ${v.nome.split(' ')[0]}!\n\nVocê foi convidado(a) pela ${e.nome} para responder o Mapa comportamental. São duas etapas de marcar palavras, de 3 a 5 minutos no total. Não existe resposta certa.\n\nResponda por este link:\n${linkTeste(v.token)}\n\nObrigado!`;
+  const texto=v=>`Olá, ${v.nome.split(' ')[0]}!\n\nVocê foi convidado(a) pela ${e.nome} para responder a avaliação comportamental do Evolua. São duas etapas de marcar palavras, de 3 a 5 minutos no total. Não existe resposta certa.\n\nResponda por este link:\n${linkTeste(v.token)}\n\nObrigado!`;
   const marca=async id=>{await sb.from('convites').update({enviado_em:new Date().toISOString()}).eq('id',id)};
-  $$('[data-mail]').forEach(b=>b.onclick=async()=>{const v=porId[b.dataset.mail];location.href=`mailto:${encodeURIComponent(v.email)}?subject=${encodeURIComponent('Mapa comportamental · '+e.nome)}&body=${encodeURIComponent(texto(v))}`;await marca(v.id);setTimeout(rota,800)});
+  $$('[data-mail]').forEach(b=>b.onclick=async()=>{const v=porId[b.dataset.mail];location.href=`mailto:${encodeURIComponent(v.email)}?subject=${encodeURIComponent('Avaliação comportamental Evolua · '+e.nome)}&body=${encodeURIComponent(texto(v))}`;await marca(v.id);setTimeout(rota,800)});
   $$('[data-zap]').forEach(b=>b.onclick=async()=>{const v=porId[b.dataset.zap];window.open('https://wa.me/?text='+encodeURIComponent(texto(v)),'_blank');await marca(v.id);setTimeout(rota,800)});
   $$('[data-delcv]').forEach(b=>b.onclick=async()=>{if(!confirm('Excluir este convite? O link dele deixa de funcionar.'))return;try{await ok(sb.from('convites').delete().eq('id',b.dataset.delcv));rota()}catch(x){erro(x)}});
   $('#bCv').onclick=async()=>{
@@ -497,7 +497,7 @@ async function relatorio(rid){
  $$('[data-modo]').forEach(b=>b.onclick=()=>{ui.modo=b.dataset.modo;relatorio(rid)});
  $('#cSel').onchange=ev=>{ui.cargoSel={...(ui.cargoSel||{}),[rid]:ev.target.value||null};relatorio(rid)};
  $('#bLaudo').onclick=()=>{try{(()=>{const cl=cargos.find(c=>c.id===row.cargo_id)||cAlvo||null;return montaLaudo(r,d,e.nome,cargos,cl,cl?(row.cha||{})[cl.id]:null)})().save('Laudo comportamental '+limpaNome(r.name)+'.pdf')}catch(x){erro(x)}};
- $('#bPdf').onclick=()=>{try{montaPDF(r,d,modo,e.nome).save('Mapa comportamental '+limpaNome(r.name)+' '+MODOS[modo][0]+'.pdf')}catch(x){erro(x)}};
+ $('#bPdf').onclick=()=>{try{montaPDF(r,d,modo,e.nome).save('Evolua '+limpaNome(r.name)+' '+MODOS[modo][0]+'.pdf')}catch(x){erro(x)}};
  $('#bCopy').onclick=()=>navigator.clipboard.writeText(`${r.name}: ${FN[f1]} com traço ${FN[f2]} (${d.code})\n`+F.map(f=>`${FN[f]} ${p[f].toFixed(1)}%`).join(', ')+(m?`\nMatch com ${cAlvo.nome}: ${m.total}%`:'')+`\nPontos fortes: ${t1.f.join('; ')}\nAtenção: ${t1.a.join('; ')}`).then(()=>toast('Resumo copiado.'));
  $('#bMov').onclick=()=>moverAvaliacao(row);
  $$('.chaSel').forEach(sel=>sel.onchange=async()=>{const novo={...(row.cha||{})};novo[cAlvo.id]={...(novo[cAlvo.id]||{}),[sel.dataset.k]:+sel.value};
@@ -577,13 +577,13 @@ async function teste(token){
   cadeado:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
   relogio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'};
  const hero=(etapa,titulo,texto,compacto)=>`<header class="rsp-hero${compacto?' compacto':''}"><div class="wrap">
-  <div class="rsp-top"><span class="rsp-marca">Mapa comportamental</span>${marca}</div>
+  <div class="rsp-top"><span class="rsp-marca">Evolua</span>${marca}</div>
   ${etapa?`<div class="rsp-prog" aria-label="Etapa ${etapa} de 3">${[1,2,3].map(i=>`<span class="${i<=etapa?'on':''}"></span>`).join('')}</div><span class="small" style="color:#c7d2fe">Etapa ${etapa} de 3</span>`:`<span class="rsp-eyebrow">Convite · ${esc(info.empresa)}</span>`}
   <h1>${titulo}</h1>${texto?`<p>${texto}</p>`:''}</div></header>`;
  const draw=()=>{
   if(st.step===-1){
    tela(hero(0,'Mapeamento de perfil comportamental',`${st.name?esc(st.name.trim())+', você':'Você'} foi convidado(a) para responder um mapeamento rápido do seu estilo de trabalho.`)
-   .replace('</p></div></header>',`</p><div class="rsp-meta"><span>⏱ 3 a 5 min</span>${info.cargo?`<span>💼 ${esc(info.cargo)}</span>`:''}</div></div></header>`).replace('class="rsp-hero"','class="rsp-hero abertura"').replace('<span class="rsp-marca">Mapa comportamental</span>',`<span class="rsp-eyebrow">Convite · ${esc(info.empresa)}</span>`).replace(/<\/div>\s*<span class="rsp-eyebrow">Convite[^<]*<\/span>\s*<h1>/,'</div><h1>')+
+   .replace('</p></div></header>',`</p><div class="rsp-meta"><span>⏱ 3 a 5 min</span>${info.cargo?`<span>💼 ${esc(info.cargo)}</span>`:''}</div></div></header>`).replace('class="rsp-hero"','class="rsp-hero abertura"').replace('<span class="rsp-marca">Evolua</span>',`<span class="rsp-eyebrow">Convite · ${esc(info.empresa)}</span>`).replace(/<\/div>\s*<span class="rsp-eyebrow">Convite[^<]*<\/span>\s*<h1>/,'</div><h1>')+
    `<section class="rsp-body abertura"><div class="wrap">
     <h2>Como funciona</h2>
     <ol class="passos">

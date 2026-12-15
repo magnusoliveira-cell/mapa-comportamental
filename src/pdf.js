@@ -67,7 +67,7 @@ export function montaPDF(r,d,modo,empresa){
   fonte('normal',7.6,INK);doc.text(Math.round(neg)+'%'+(cn!=null?' ('+cn+')':'')+' / '+Math.round(pos)+'%'+(cp!=null?' ('+cp+')':''),M+L,y+3.4,{align:'right'});y+=6.6};
 
  /* capa */
- fonte('normal',11,MUT);doc.text('Mapa comportamental'+(empresa?'  ·  '+empresa:''),M,y+4);y+=9;
+ fonte('normal',11,MUT);doc.text('Evolua'+(empresa?'  ·  '+empresa:''),M,y+4);y+=9;
  h1(r.name);
  fonte('normal',11,MUT);doc.text(FN[f1]+' com traço '+FN[f2],M,y+3);y+=9;
  faixa();
