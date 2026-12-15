@@ -21,6 +21,14 @@ function toast(t){const d=document.createElement('div');d.className='toast';d.ro
 const erro=(e)=>{console.error(e);toast('Não deu certo: '+(e?.message||e))};
 const tela=html=>{app.innerHTML=html;window.scrollTo(0,0)};
 const linkTeste=tok=>location.origin+location.pathname+'#/t/'+tok;
+// PDF: no celular abre a folha de compartilhar (WhatsApp, Arquivos, e-mail) com o arquivo em si;
+// no computador baixa o arquivo. Evita o endereço "blob:", que só existe no aparelho que gerou o PDF.
+function entregaPDF(doc,nome){
+ try{const f=new File([doc.output('blob')],nome,{type:'application/pdf'});
+  const toque=matchMedia('(pointer:coarse)').matches;
+  if(toque&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:nome.replace(/\.pdf$/i,'')}).catch(e=>{if(e&&e.name!=='AbortError')doc.save(nome)});return}
+ }catch(e){}
+ doc.save(nome)}
 const fromDB=r=>({id:r.id,name:r.nome,role:r.cargo_texto,date:r.data,secs:r.secs,nat:r.nat||[],adp:r.adp||[],pct:r.pct||null,email:r.email||'',cargo_id:r.cargo_id,empresa_id:r.empresa_id,cha:r.cha||{}});
 
 /* ---------- peças de gráfico ---------- */
@@ -519,8 +527,8 @@ async function relatorio(rid){
 
  $$('[data-modo]').forEach(b=>b.onclick=()=>{ui.modo=b.dataset.modo;relatorio(rid)});
  $('#cSel').onchange=ev=>{ui.cargoSel={...(ui.cargoSel||{}),[rid]:ev.target.value||null};relatorio(rid)};
- $('#bLaudo').onclick=()=>{try{(()=>{const cl=cargos.find(c=>c.id===row.cargo_id)||cAlvo||null;return montaLaudo(r,d,e.nome,cargos,cl,cl?(row.cha||{})[cl.id]:null)})().save('Laudo comportamental '+limpaNome(r.name)+'.pdf')}catch(x){erro(x)}};
- $('#bPdf').onclick=()=>{try{montaPDF(r,d,modo,e.nome).save('Evolua '+limpaNome(r.name)+' '+MODOS[modo][0]+'.pdf')}catch(x){erro(x)}};
+ $('#bLaudo').onclick=()=>{try{(()=>{const cl=cargos.find(c=>c.id===row.cargo_id)||cAlvo||null;entregaPDF(montaLaudo(r,d,e.nome,cargos,cl,cl?(row.cha||{})[cl.id]:null),'Laudo comportamental '+limpaNome(r.name)+'.pdf')})()}catch(x){erro(x)}};
+ $('#bPdf').onclick=()=>{try{entregaPDF(montaPDF(r,d,modo,e.nome),'Evolua '+limpaNome(r.name)+' '+MODOS[modo][0]+'.pdf')}catch(x){erro(x)}};
  $('#bCopy').onclick=()=>navigator.clipboard.writeText(`${r.name}: ${FN[f1]} com traço ${FN[f2]} (${d.code})\n`+F.map(f=>`${FN[f]} ${p[f].toFixed(1)}%`).join(', ')+(m?`\nMatch com ${cAlvo.nome}: ${m.total}%`:'')+`\nPontos fortes: ${t1.f.join('; ')}\nAtenção: ${t1.a.join('; ')}`).then(()=>toast('Resumo copiado.'));
  $('#bMov').onclick=()=>moverAvaliacao(row);
  $$('.chaSel').forEach(sel=>sel.onchange=async()=>{const novo={...(row.cha||{})};novo[cAlvo.id]={...(novo[cAlvo.id]||{}),[sel.dataset.k]:+sel.value};
@@ -569,7 +577,7 @@ async function pdi(rid){
  $('#fp').onsubmit=async ev=>{ev.preventDefault();try{await salvar();toast('PDI salvo.');pdi(rid)}catch(x){erro(x)}};
  $('#add').onclick=()=>{P.itens=ler().itens.concat([{tipo:'Item livre',tema:'',situacao:'',meta:'',acoes:[],prazo:'',responsavel:'',indicador:'',status:'Não iniciado'}]);const box=$('#itens');box.insertAdjacentHTML('beforeend',item(P.itens.at(-1),P.itens.length-1));liga()};
  const liga=()=>$$('[data-rm]').forEach(b=>b.onclick=()=>{b.closest('.pdi-item').remove()});liga();
- $('#pdf').onclick=()=>{try{const v=ler();montaPDFdoPDI({...P,...v},r,d,e.nome,cargo).save('PDI '+limpaNome(r.name)+'.pdf')}catch(x){erro(x)}};
+ $('#pdf').onclick=()=>{try{const v=ler();entregaPDF(montaPDFdoPDI({...P,...v},r,d,e.nome,cargo),'PDI '+limpaNome(r.name)+'.pdf')}catch(x){erro(x)}};
  $('#refaz').onclick=async()=>{if(!confirm('Gerar o PDI de novo a partir dos dados? As edições atuais serão substituídas.'))return;
   const g=gerarPDI(r,d,cargo||null,cargo?(row.cha||{})[cargo.id]:null);try{await ok(sb.from('pdis').update({...g,atualizado_em:new Date().toISOString()}).eq('id',P.id));pdi(rid)}catch(x){erro(x)}};
  $('#delp').onclick=async()=>{if(!confirm('Excluir este PDI?'))return;try{await ok(sb.from('pdis').delete().eq('id',P.id));toast('PDI excluído.');location.hash='#/r/'+rid}catch(x){erro(x)}};
